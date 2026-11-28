@@ -422,7 +422,7 @@ function runPluginUpdateOnce(profile, tag) {
 	// The release tarball, not `github:`: the git form needs a git binary and a
 	// working ssh/https clone in the server's environment, which is where a
 	// packaged deployment usually differs from a developer machine.
-	const spec = `https://github.com/kuraneko1/dsh-mobile-maxxing/releases/download/${tag}/dsh-mobile-maxxing.tgz`;
+	const spec = `https://github.com/Seduce0068/dsh-mobile-maxxing/releases/download/${tag}/dsh-mobile-maxxing.tgz`;
 	return new Promise((resolve, reject) => {
 		const child = spawn(cli.command, [...cli.args, "plugin", "--profile", profile, "add", spec, "--force"], {
 			stdio: ["ignore", "ignore", "pipe"],
@@ -505,8 +505,8 @@ async function readOwnManifest() {
 	return JSON.parse(await readFile(new URL("./package.json", import.meta.url), "utf8"));
 }
 
-export const RELEASE_URL = "https://github.com/kuraneko1/dsh-mobile-maxxing/releases";
-const RELEASE_API = "https://api.github.com/repos/kuraneko1/dsh-mobile-maxxing/releases/latest";
+export const RELEASE_URL = "https://github.com/Seduce0068/dsh-mobile-maxxing/releases";
+const RELEASE_API = "https://api.github.com/repos/Seduce0068/dsh-mobile-maxxing/releases/latest";
 
 export function compareReleaseVersions(current, latest) {
   const parse = (value) => /^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.exec(value)?.slice(1).map(Number);
