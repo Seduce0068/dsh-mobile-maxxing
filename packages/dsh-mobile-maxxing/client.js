@@ -16530,6 +16530,24 @@ html[data-rdsh-anim="none"] [data-rdsh-running] [data-rdsh-session-title]::after
     overflow: hidden !important;
     overscroll-behavior: none !important;
   }
+  /* PTR: standalone phones must be able to chain a top-edge pull to the
+     browser's refresh. Only the vertical axis is reopened and only here;
+     the higher-specificity selector beats the none/important rule above while
+     horizontal overscroll stays suppressed for the drawer/edge gestures.
+     The 100dvh grid and overflow:hidden layout are deliberately untouched. */
+  html[data-rdsh-device-mode="mobile"][data-dsh-mobile-maxxing="standalone"],
+  html[data-rdsh-device-mode="mobile"][data-dsh-mobile-maxxing="standalone"] body {
+    overscroll-behavior-y: auto !important;
+  }
+  html[data-rdsh-device-mode="mobile"][data-dsh-mobile-maxxing="standalone"] [data-rdsh-scroll] {
+    overscroll-behavior-y: auto !important;
+  }
+  /* R2: upstream hides the turn rail below 900px via a container query on its
+     hashed CSS-module class. Re-show it on standalone phones only; scoping to
+     the slot's direct nav avoids matching other hashed frame elements and
+     the important flag beats the upstream non-important container rule. */
+  html[data-rdsh-device-mode="mobile"][data-dsh-mobile-maxxing="standalone"]
+    [class*="_slot"] > nav[class*="_frame"] { display: block !important; }
   body { display: grid !important; grid-template-rows: 100dvh !important; }
   #root { height: 100% !important; min-height: 0 !important; box-sizing: border-box !important; }
   /* #145: iOS Safari's text autosizing inflates block text from the block's
