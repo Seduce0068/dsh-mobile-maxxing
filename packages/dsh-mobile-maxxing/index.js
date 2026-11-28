@@ -670,6 +670,9 @@ export function apply(ctx, config) {
 			// file, so a desktop browser installs the stock app instead of ours.
 			// The mobile bootstrap links this one first.
 			path: `/${MANIFEST_FILE}`,
+			// The manifest is fetched during PWA install/cold launch, before the
+			// browser has a DSH session cookie.
+			auth: "anonymous",
 			handler: readOnly((req, res) => {
 				respond(res, req.method, 200, {
 					"content-type": "application/manifest+json; charset=utf-8",
@@ -682,6 +685,9 @@ export function apply(ctx, config) {
 			disposes.push(webServer.register({
 				kind: "exact",
 				path: "/sw.js",
+				// PWA cold launch fetches the worker before any session cookie
+				// exists. The worker only serves static shell assets.
+				auth: "anonymous",
 				handler: readOnly(async (req, res) => {
 					const source = await serviceWorkerSource();
 					respond(res, req.method, 200, {
@@ -699,6 +705,9 @@ export function apply(ctx, config) {
 			disposes.push(webServer.register({
 				kind: "exact",
 				path: route,
+				// Icons and screenshots are public PWA shell assets; no API or
+				// conversation data rides on these routes.
+				auth: "anonymous",
 				handler: readOnly(async (req, res) => {
 					try {
 						const body = await readAsset(asset.file);
