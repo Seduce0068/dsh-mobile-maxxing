@@ -139,6 +139,11 @@ function pagingHarness({ rows: rowCount = 21, drawer = "open", search = "", phon
 		t: (key) => (key === "mux.sessions.more" ? "Show more sessions" : key),
 		sessionListScroller: () => scroller,
 		scheduleDecorate: () => { decorates += 1; },
+		// The source slice starts at SESSION_PAGE_SIZE, so helpers declared earlier
+		// in client.js (the local "Show more" limit) are not in scope here. Supply
+		// the same default the real readSessionMoreLimit() returns with no stored
+		// preference; paging tests stay faithful without pulling in the whole file.
+		readSessionMoreLimit: () => 150,
 	};
 	vm.runInNewContext(slice(LIMIT_START, LIMIT_END) + "\nthis.decorateLimit = decorateSessionLimit; this.limit = () => sessionLimit;", sandbox);
 	return { rows, more, sidebar, sandbox, decorate: () => sandbox.decorateLimit(), decorates: () => decorates };
@@ -160,7 +165,9 @@ test("Show more reveals the next page and then retires the button", () => {
 	h.decorate();
 	h.more[0].click();
 	assert.equal(h.decorates(), 1, "the click asks for a decorate pass");
-	assert.equal(h.sandbox.limit(), 40);
+	// The local "Show more" preference defaults to 150, which wins over the
+	// stock one-page increment (20 + 20 = 40).
+	assert.equal(h.sandbox.limit(), 150);
 	h.decorate();
 	assert.equal(hidden(h), 0, "all 21 rows are visible");
 	assert.equal(h.more[0].removed, true, "no button when nothing is left");
