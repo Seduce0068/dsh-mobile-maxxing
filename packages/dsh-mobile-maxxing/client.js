@@ -1853,6 +1853,43 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
     const ANIMATION = ["aurora", "breathing", "outline", "none"].includes(CONFIG.runningAnimation)
       ? CONFIG.runningAnimation
       : "outline";
+    // Device-local override for the side menu's running-session animation.
+    // "none" selects the static state the plugin already renders (a normal
+    // status marker instead of a moving ring); "" follows the profile config.
+    const RUNNING_ANIM_KEY = "dsh-mobile-maxxing:running-anim";
+    function readRunningAnimation() {
+      try {
+        return localStorage.getItem(RUNNING_ANIM_KEY) === "none" ? "none" : "";
+      } catch { return ""; }
+    }
+    // "Show more sessions" expands to this many rows in one tap. The first
+    // page stays small so a phone never paints a huge catalog on open; only
+    // the explicit tap pays for the larger list. Device-local, like motion.
+    const SESSION_MORE_KEY = "dsh-mobile-maxxing:session-more-limit";
+    const SESSION_MORE_DEFAULT = 150;
+    const SESSION_MORE_MIN = 20;
+    const SESSION_MORE_MAX = 1000;
+    function readSessionMoreLimit() {
+      try {
+        const raw = localStorage.getItem(SESSION_MORE_KEY);
+        // Number(null) would be 0 and clamp to the minimum, not the default.
+        if (raw === null || raw === "") return SESSION_MORE_DEFAULT;
+        const value = Number(raw);
+        return Number.isFinite(value)
+          ? Math.min(SESSION_MORE_MAX, Math.max(SESSION_MORE_MIN, Math.round(value)))
+          : SESSION_MORE_DEFAULT;
+      } catch { return SESSION_MORE_DEFAULT; }
+    }
+    function writeSessionMoreLimit(value) {
+      const numeric = Number(value);
+      const next = Number.isFinite(numeric)
+        ? Math.min(SESSION_MORE_MAX, Math.max(SESSION_MORE_MIN, Math.round(numeric)))
+        : SESSION_MORE_DEFAULT;
+      try { localStorage.setItem(SESSION_MORE_KEY, String(next)); } catch { /* private mode */ }
+      emit({ sessionMoreLimit: next });
+      return next;
+    }
+
     /** Shown in Settings so a stale PWA bundle is easy to spot. */
     const BUILD = "2026-10-24.legacy-parity";
 
@@ -1962,6 +1999,8 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       deviceThemeNote: "",
       terminalDark: readTerminalDark(),
       motion: readMotion(),
+      runningAnimation: readRunningAnimation(),
+      sessionMoreLimit: readSessionMoreLimit(),
       localPermission: readLocalPermission(),
       permissionOptions: [],
       permissionSharedDefault: "",
@@ -2547,6 +2586,29 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       emit({ motion: next });
       applyMotion();
       if (currentMotion() !== "standard") clearTypingAnimations();
+    }
+
+    /** The profile's animation, unless this device asked for the static view. */
+    function currentRunningAnimation() {
+      return state.runningAnimation === "none" ? "none" : ANIMATION;
+    }
+
+    function applyRunningAnimation() {
+      if (!phone()) return;
+      const anim = currentRunningAnimation();
+      if (document.documentElement.getAttribute("data-rdsh-anim") !== anim) {
+        writeOwnedAttribute(document.documentElement, "data-rdsh-anim", anim);
+      }
+    }
+
+    function writeRunningAnimation(value) {
+      const next = value === "none" ? "none" : "";
+      try {
+        if (next === "") localStorage.removeItem(RUNNING_ANIM_KEY);
+        else localStorage.setItem(RUNNING_ANIM_KEY, next);
+      } catch { /* Keep the preference for this page in private mode. */ }
+      emit({ runningAnimation: next });
+      applyRunningAnimation();
     }
 
     function readTerminalDark() {
@@ -8083,8 +8145,8 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
         else removeOwnedAttribute(header, "data-rdsh-header");
       }
       if (onPhone) {
-        if (document.documentElement.getAttribute("data-rdsh-anim") !== ANIMATION) {
-          writeOwnedAttribute(document.documentElement, "data-rdsh-anim", ANIMATION);
+        if (document.documentElement.getAttribute("data-rdsh-anim") !== currentRunningAnimation()) {
+          writeOwnedAttribute(document.documentElement, "data-rdsh-anim", currentRunningAnimation());
         }
       } else {
         removeOwnedAttribute(document.documentElement, "data-rdsh-anim");
@@ -8534,7 +8596,9 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
         more.className = "rdsh-mux-session-more";
         more.setAttribute("data-rdsh-session-more", "");
         more.addEventListener("click", () => {
-          sessionLimit += SESSION_PAGE_SIZE;
+          // One tap reaches the configured total (150 by default), not just
+          // the next 20. Later taps fall back to one page at a time.
+          sessionLimit = Math.max(sessionLimit + SESSION_PAGE_SIZE, readSessionMoreLimit());
           scheduleDecorate();
         });
         scroller.append(more);
@@ -11222,7 +11286,10 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       if (row === null || row === undefined) return;
       if (event.pointerType === "mouse") return;
       if (controlInsideRow(event.target)) return;
-      tapCandidate = { row, at: Date.now(), x: event.clientX, y: event.clientY, cancelled: false, fired: false };
+      tapCandidate = {
+        row, at: Date.now(), x: event.clientX, y: event.clientY,
+        pointerId: event.pointerId, cancelled: false, fired: false,
+      };
       // A held finger opens the menu; a moving one reorders, which is the
       // gesture the app already owns.
       cancelLongPress();
@@ -11335,6 +11402,15 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
     function onPointerCancel(event) {
       if (floatGuard && (event?.pointerId === undefined || event.pointerId === floatGuard.pointerId)) floatGuard = null;
       cancelQueuePress();
+      // A touch that becomes native scrolling is cancelled by the browser. The
+      // row's long-press timer survived that cancel and opened the actions menu
+      // while the finger was simply panning the session list. Drop the whole
+      // candidate on the same signal; a secondary finger must not disturb it.
+      if (event?.pointerId === undefined || tapCandidate === null
+        || tapCandidate.pointerId === undefined || event.pointerId === tapCandidate.pointerId) {
+        cancelLongPress();
+        tapCandidate = null;
+      }
       if (stripPanCandidate !== null
         && (event?.pointerId === undefined
           || stripPanCandidate.pointerId === undefined
@@ -11377,7 +11453,26 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       if (!phone()) return;
       if (event.target.closest === undefined) return;
       if (event.target.closest("[data-rdsh-session-title], [data-rdsh-session], [data-rdsh-rtab], [data-dockkit-tab]") === null) return;
+      // The browser won the long-press race: never follow it with our own menu.
+      cancelLongPress();
+      tapCandidate = null;
       event.preventDefault();
+    }
+
+    /**
+     * A real scroll of the list that owns the candidate is a pan, not a hold.
+     *
+     * Some engines deliver the scroll without a pointercancel, so waiting for
+     * that signal alone left the row menu firing mid-scroll.
+     */
+    function onSessionListScroll(event) {
+      const candidate = tapCandidate;
+      if (candidate === null) return;
+      const scroller = event.target;
+      if (scroller === null || scroller === undefined || typeof scroller.contains !== "function") return;
+      if (!scroller.contains(candidate.row)) return;
+      cancelLongPress();
+      tapCandidate = null;
     }
 
     /**
@@ -15483,6 +15578,34 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
               h("option", { value: "" }, t("motion.system")),
               ...["standard", "reduced", "off"].map(value => h("option", { key: value, value }, t(`motion.${value}`))))),
           h("p", { className: "rdsh-mux-note" }, t("motion.note")),
+          h("label", { className: "rdsh-mux-check" },
+            h("input", {
+              type: "checkbox",
+              checked: s.runningAnimation === "none",
+              onChange: (event) => writeRunningAnimation(event.target.checked ? "none" : ""),
+            }),
+            t("runningAnim.disable")),
+          h("p", { className: "rdsh-mux-note" }, t("runningAnim.note")),
+          h(
+            "label",
+            { className: "rdsh-mux-slider", htmlFor: "rdsh-session-more-limit" },
+            h("span", null, t("sessionMore.title")),
+            h("input", {
+              id: "rdsh-session-more-limit",
+              className: "rdsh-mux-number",
+              type: "number",
+              inputMode: "numeric",
+              min: SESSION_MORE_MIN,
+              max: SESSION_MORE_MAX,
+              step: 1,
+              defaultValue: s.sessionMoreLimit,
+              // Validate on blur, never on each keystroke (forms guide).
+              onBlur: (event) => {
+                event.target.value = String(writeSessionMoreLimit(event.target.value));
+              },
+            }),
+          ),
+          h("p", { className: "rdsh-mux-note" }, t("sessionMore.note")),
         ),
       );
     }
@@ -15602,6 +15725,14 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
 }
 .rdsh-mux-slider:has(> select) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); }
 .rdsh-mux-slider > select { width: 100%; min-height: 44px; }
+.rdsh-mux-slider:has(> input[type="number"]) { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 120px), 1fr)); }
+.rdsh-mux-number {
+  width: 100%; min-height: 48px; box-sizing: border-box;
+  padding: 8px 10px; border-radius: 9px; font: inherit; font-size: max(1rem, 1em);
+  color: var(--dsw-alias-label-primary, #f9fafb);
+  background: var(--dsw-alias-bg-layer-2, #26262a);
+  border: .5px solid var(--dsw-alias-border-l3, rgba(255,255,255,.16));
+}
 .rdsh-mux-slider input[type="range"] { flex: 1 1 auto; min-width: 0; accent-color: var(--dsw-alias-link, #4d6bfe); }
 .rdsh-mux-slider-value {
   flex: 0 0 auto; min-width: 42px; text-align: right;
@@ -15841,6 +15972,11 @@ html[data-rdsh-motion="off"] [data-rdsh-toast][data-rdsh-toast-dismissed] {
 `;
 
     const CSS_PHONE = `
+/* Hide the brief "Loading history…" hint on phones. Upstream flips openState
+   to 'loading' synchronously, so the hint flashes for one RTT before the first
+   journal frame replaces it. The static CSS-module token is stable in the
+   shipped ui-chat bundle; no runtime DOM or stylesheet is read. */
+html[data-rdsh-device-mode="mobile"] .EvIC1a_hint { display: none !important; }
 html[data-rdsh-motion] { --rdsh-anim-duration: .15s; --rdsh-anim-repeat: infinite; }
 html[data-rdsh-motion="reduced"] { --rdsh-anim-duration: .08s; --rdsh-anim-repeat: 1; }
 html[data-rdsh-motion="off"] { --rdsh-anim-duration: .001ms; --rdsh-anim-repeat: 1; }
@@ -17652,7 +17788,7 @@ html[data-rdsh-native-gap][data-rdsh-safe-bottom] #root { padding-bottom: 0 !imp
           // The route-back slot shares the drawer button's corner; created in
           // the same mobile-only branch so a desktop has no injected node.
           installRouteBack();
-          document.documentElement.setAttribute("data-rdsh-anim", ANIMATION);
+          document.documentElement.setAttribute("data-rdsh-anim", currentRunningAnimation());
         } else {
           clearPhoneHooks();
         }
@@ -17686,6 +17822,7 @@ html[data-rdsh-native-gap][data-rdsh-safe-bottom] #root { padding-bottom: 0 !imp
         document.addEventListener("focusout", onModelFocusOut, true);
         document.addEventListener("pointerup", onPointerUp, true);
         document.addEventListener("pointercancel", onPointerCancel, true);
+        document.addEventListener("scroll", onSessionListScroll, { capture: true, passive: true });
         document.addEventListener("mousedown", onMouseDownCapture, true);
         document.addEventListener("click", onClickCapture, true);
         // Phone-only tree long-press and search listeners; installed here so
@@ -18079,6 +18216,7 @@ html[data-rdsh-native-gap][data-rdsh-safe-bottom] #root { padding-bottom: 0 !imp
             // Added at boot alongside the rest; without these two a re-mount
             // leaves the previous closure listening on every pointer move.
             document.removeEventListener("pointermove", onPointerMove, true);
+            document.removeEventListener("scroll", onSessionListScroll, true);
             document.removeEventListener("focusout", onModelFocusOut, true);
             media.removeEventListener("change", onMedia);
             motionQuery?.removeEventListener("change", onMotionPreference);
