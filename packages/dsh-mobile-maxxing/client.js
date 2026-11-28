@@ -1862,6 +1862,15 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
         return localStorage.getItem(RUNNING_ANIM_KEY) === "none" ? "none" : "";
       } catch { return ""; }
     }
+    // R2: the phone turn rail is fixed to the left by upstream CSS. Keep the
+    // right position as a device-local override so a saved choice survives a
+    // reload; anything other than "right" stays on the historical left.
+    const TURN_RAIL_SIDE_KEY = "dsh-mobile-maxxing:turn-rail-side";
+    function readTurnRailSide() {
+      try {
+        return localStorage.getItem(TURN_RAIL_SIDE_KEY) === "right" ? "right" : "left";
+      } catch { return "left"; }
+    }
     // "Show more sessions" expands to this many rows in one tap. The first
     // page stays small so a phone never paints a huge catalog on open; only
     // the explicit tap pays for the larger list. Device-local, like motion.
@@ -2000,6 +2009,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       terminalDark: readTerminalDark(),
       motion: readMotion(),
       runningAnimation: readRunningAnimation(),
+      turnRailSide: readTurnRailSide(),
       sessionMoreLimit: readSessionMoreLimit(),
       localPermission: readLocalPermission(),
       permissionOptions: [],
@@ -2609,6 +2619,26 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       } catch { /* Keep the preference for this page in private mode. */ }
       emit({ runningAnimation: next });
       applyRunningAnimation();
+    }
+
+    // The root attribute drives the CSS below; writing it is idempotent via
+    // writeOwnedAttribute so the MutationObserver does not see a no-op record.
+    function applyTurnRailSide() {
+      if (!phone()) return;
+      const side = readTurnRailSide();
+      if (document.documentElement.getAttribute("data-rdsh-turn-rail") !== side) {
+        writeOwnedAttribute(document.documentElement, "data-rdsh-turn-rail", side);
+      }
+    }
+
+    function writeTurnRailSide(value) {
+      const next = value === "right" ? "right" : "left";
+      try {
+        if (next === "left") localStorage.removeItem(TURN_RAIL_SIDE_KEY);
+        else localStorage.setItem(TURN_RAIL_SIDE_KEY, next);
+      } catch { /* Keep the preference for this page in private mode. */ }
+      emit({ turnRailSide: next });
+      applyTurnRailSide();
     }
 
     function readTerminalDark() {
@@ -8151,6 +8181,9 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       } else {
         removeOwnedAttribute(document.documentElement, "data-rdsh-anim");
       }
+      // R2: keep the rail-side attribute in sync with the saved device value.
+      if (onPhone) applyTurnRailSide();
+      else removeOwnedAttribute(document.documentElement, "data-rdsh-turn-rail");
       applyMotion();
       syncSettingsStyle(onPhone ? document.querySelector('[data-shortcut-modal="settings"]') : null);
       // Decorate the image lightbox on the same mutation that creates it. The
@@ -15586,6 +15619,17 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
             }),
             t("runningAnim.disable")),
           h("p", { className: "rdsh-mux-note" }, t("runningAnim.note")),
+          // R2: rail side is device-local, like the animation switch above.
+          h("label", { className: "rdsh-mux-slider" },
+            h("span", null, t("turnRail.title")),
+            h("select", {
+              className: "rdsh-mux-select",
+              value: s.turnRailSide ?? "left",
+              onChange: (event) => writeTurnRailSide(event.target.value),
+            },
+              h("option", { value: "left" }, t("turnRail.left")),
+              h("option", { value: "right" }, t("turnRail.right")))),
+          h("p", { className: "rdsh-mux-note" }, t("turnRail.note")),
           h(
             "label",
             { className: "rdsh-mux-slider", htmlFor: "rdsh-session-more-limit" },
@@ -16548,6 +16592,11 @@ html[data-rdsh-anim="none"] [data-rdsh-running] [data-rdsh-session-title]::after
      the important flag beats the upstream non-important container rule. */
   html[data-rdsh-device-mode="mobile"][data-dsh-mobile-maxxing="standalone"]
     [class*="_slot"] > nav[class*="_frame"] { display: block !important; }
+  /* R2: the upstream rail pins left:12px. The root attribute flips only the
+     horizontal anchor; the display rule above stays in force for both sides.
+     Hashed module classes are matched by substring so a rebuild cannot break it. */
+  html[data-rdsh-device-mode="mobile"][data-dsh-mobile-maxxing="standalone"][data-rdsh-turn-rail="right"]
+    [class*="_slot"] > nav[class*="_frame"] { left: auto !important; right: 12px !important; }
   body { display: grid !important; grid-template-rows: 100dvh !important; }
   #root { height: 100% !important; min-height: 0 !important; box-sizing: border-box !important; }
   /* #145: iOS Safari's text autosizing inflates block text from the block's
@@ -17807,6 +17856,9 @@ html[data-rdsh-native-gap][data-rdsh-safe-bottom] #root { padding-bottom: 0 !imp
           // the same mobile-only branch so a desktop has no injected node.
           installRouteBack();
           document.documentElement.setAttribute("data-rdsh-anim", currentRunningAnimation());
+          // R2: set once on phone boot so the right-side CSS can apply before
+          // the first decorate pass; write() keeps it current afterwards.
+          writeOwnedAttribute(document.documentElement, "data-rdsh-turn-rail", readTurnRailSide());
         } else {
           clearPhoneHooks();
         }
