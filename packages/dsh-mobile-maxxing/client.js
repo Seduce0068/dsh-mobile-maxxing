@@ -14583,6 +14583,22 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
             body: fallback,
           });
         } else if (wasRunning && !isRunning) {
+          // An automatic goal round ends running→idle just like a human turn.
+          // The goal projection tells them apart: an already-started ACTIVE
+          // goal means this was an intermediate round of a swarm loop and must
+          // stay silent. The terminal round that marks the goal complete is a
+          // real completion and keeps its banner, as do ordinary human turns.
+          const projection = row !== null && typeof row === "object"
+            && row.projectionValues !== null && typeof row.projectionValues === "object"
+            ? row.projectionValues.goal
+            : null;
+          const goal = projection !== null && projection !== undefined && typeof projection === "object"
+            ? projection.goal
+            : null;
+          const goalRound = goal !== null && goal !== undefined && typeof goal === "object"
+            && goal.phase === "active" && typeof projection.roundsStarted === "number"
+            && projection.roundsStarted > 0;
+          if (goalRound) continue;
           notices.push({
             sessionId,
             kind: "turn-end",

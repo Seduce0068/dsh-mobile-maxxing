@@ -805,6 +805,10 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 	const mobileSends = new Map();
 	/** The turn now running in a session: `{ fromPhone, origins }`. */
 	const turnMobile = new Map();
+	// Goal rounds are automatic. Like dsh-ntfy-notify's `fromGoal`, a marker set
+	// by a goal-sourced user message suppresses turn-end push for that turn only;
+	// a later human message clears it so manual turns keep notifying.
+	const goalTurns = new Set();
 	/** The origin that most recently started a turn in a session. */
 	const lastTurnOrigin = new Map();
 
@@ -1043,14 +1047,21 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 		return { ok: results.length > 0 && everyDelivered, subject, results, targetOrigin, skipped };
 	}
 
-	ctx.inject(["agents"], (agentCtx) => {
+	ctx.inject(["agents", "goals"], (agentCtx) => {
 		const agents = agentCtx.get("agents");
+		const goals = agentCtx.get("goals");
 		agentCtx.on("session/event", (session, event) => {
 			if (event?.type === "turn/start") {
 				turnMobile.set(session.id, { fromPhone: false, origins: new Set() });
 				return;
 			}
 			if (event?.type === "user/message") {
+				// A goal round's admitted message is source.kind === 'goal'. Mark
+				// this session so the matching turn/end can skip its push; an
+				// ordinary human message clears a stale marker from an aborted
+				// round, matching ntfy's behaviour.
+				if (event.data?.source?.kind === "goal") goalTurns.add(session.id);
+				else goalTurns.delete(session.id);
 				const id = event.data?.source?.rpcId;
 				const key = typeof id === "string" ? session.id + "\0" + id : "";
 				const marked = mobileSends.get(key);
@@ -1069,6 +1080,15 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 				return;
 			}
 			if (event?.type !== "turn/end") return;
+			// Consume the goal marker for this turn. Intermediate goal rounds
+			// fire automatically and must stay silent; the terminal round that
+			// marks the goal complete is the one real completion worth a push.
+			const fromGoal = goalTurns.delete(session.id);
+			if (fromGoal) {
+				const goalAgent = agents?.get(session.id);
+				const goal = goalAgent === undefined ? undefined : goals?.get(goalAgent);
+				if (goal?.phase !== "complete") return;
+			}
 			const turn = turnMobile.get(session.id);
 			const fromPhone = turn?.fromPhone === true;
 			const origins = turn?.origins?.size ? [...turn.origins] : [""];
