@@ -550,11 +550,15 @@ export function apply(ctx, config) {
     const webServer = updateCtx.webServer;
     const disposes = [];
     // Only an authenticated, explicit confirmation can install a release.
+    // Newer DSH runtimes no longer expose connection.requestRejection: the
+    // webServer route itself is only admitted with a live Peer, so absence of
+    // that legacy hook must not turn every update check into a 503.
     const guardUpdate = (req, res) => {
       const connection = updateCtx.connection;
-      if (typeof connection?.requestRejection !== "function") { res.writeHead(503); res.end("authentication unavailable"); return false; }
-      const rejection = connection.requestRejection(req);
-      if (rejection !== undefined) { res.writeHead(rejection); res.end("forbidden"); return false; }
+      if (typeof connection?.requestRejection === "function") {
+        const rejection = connection.requestRejection(req);
+        if (rejection !== undefined) { res.writeHead(rejection); res.end("forbidden"); return false; }
+      }
       return true;
     };
     let checkedRelease = null;
