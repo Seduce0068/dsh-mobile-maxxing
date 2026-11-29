@@ -97,9 +97,22 @@ function main() {
 		const markdownDir = join(root, "packages", "dsh-md-rendering");
 		const markdownManifest = JSON.parse(readFileSync(join(markdownDir, "package.json"), "utf8"));
 		const markdownFile = tarballName(markdownManifest);
-		const url = `https://github.com/kuraneko1/dsh-mobile-maxxing/releases/download/${releaseTag}/${mobile.file}`;
-		const markdownUrl = `https://github.com/kuraneko1/dsh-mobile-maxxing/releases/download/${releaseTag}/${markdownFile}`;
-		for (const doc of [join(root, "README.md"), join(root, "README.zh-CN.md"), join(root, "packages", mobile.name, "README.md")]) {
+		// Fork routing: the canonical distribution owner is Seduce0068 (see package.json
+		// repository/homepage, changed in e33a5bc). This script rewrites versioned
+		// tarball URLs in the READMEs BEFORE packing, so the regexes must still match
+		// legacy kuraneko1 URLs inherited from upstream; otherwise a stale upstream
+		// link would ship inside the release tarball. Only the release-download URL is
+		// rewritten — upstream credit links elsewhere stay untouched.
+		const releaseBase = "https://github.com/Seduce0068/dsh-mobile-maxxing/releases/download";
+		const url = `${releaseBase}/${releaseTag}/${mobile.file}`;
+		const markdownUrl = `${releaseBase}/${releaseTag}/${markdownFile}`;
+		const ownerPattern = "(?:Seduce0068|kuraneko1)";
+		for (const doc of [
+			join(root, "README.md"),
+			join(root, "README.en.md"),
+			join(root, "README.zh-CN.md"),
+			join(root, "packages", mobile.name, "README.md"),
+		]) {
 			let text;
 			try {
 				text = readFileSync(doc, "utf8");
@@ -108,11 +121,11 @@ function main() {
 			}
 			const updated = text
 				.replace(
-					new RegExp(`https://github\\.com/kuraneko1/dsh-mobile-maxxing/releases/download/v[^/]+/${mobile.name}[\\w.\\-]*\\.tgz`, "g"),
+					new RegExp(`https://github\\.com/${ownerPattern}/dsh-mobile-maxxing/releases/download/v[^/]+/${mobile.name}[\\w.\\-]*\\.tgz`, "g"),
 					url,
 				)
 				.replace(
-					/https:\/\/github\.com\/kuraneko1\/dsh-mobile-maxxing\/releases\/download\/v[^/]+\/dsh-md-rendering[\w.\-]*\.tgz/g,
+					new RegExp(`https://github\\.com/${ownerPattern}/dsh-mobile-maxxing/releases/download/v[^/]+/dsh-md-rendering[\\w.\\-]*\\.tgz`, "g"),
 					markdownUrl,
 				);
 			if (updated !== text) {

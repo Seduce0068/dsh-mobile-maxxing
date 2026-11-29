@@ -276,7 +276,9 @@ async function handleNavigation(event) {
 		if (canStoreAsShell(event.request?.url ?? SHELL_URL, response)) {
 			// Canonical key: the launch URL may carry auth fragments or query
 			// parameters that must not multiply shell entries.
-			const copy = response.clone();
+			// Guard both clones the same way as the install path: a non-standard
+			// Response without clone() must not fall out of the cache branch.
+			const copy = typeof response.clone === "function" ? response.clone() : null;
 			const assetCopy = typeof response.clone === "function" ? response.clone() : null;
 			event.waitUntil((async () => {
 				const cache = await caches.open(CACHE_NAME);

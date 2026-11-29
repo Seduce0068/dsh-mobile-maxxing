@@ -290,6 +290,10 @@ export const NOTIFY_DEFAULTS = {
 	turnEndBody: "{detail}",
 	questionTitle: "{session}",
 	questionBody: "{question}",
+	/** How many days a queued mobile-send marker stays valid. */
+	maxQueueAgeDays: 7,
+	/** Grace window (ms) given to a foreground client to ACK before push. 0 disables. */
+	ackGraceMs: 1500,
 };
 
 /** Merge a profile's notification config over the defaults. */
@@ -782,13 +786,36 @@ function readBody(req, limit = 64 * 1024) {
 	});
 }
 
-/** Parse a JSON body, tolerating an empty one. */
-async function readJsonBody(req) {
+/** Parse a JSON body, tolerating an empty one. Invalid JSON or an oversized
+ *  body is reported as HTTP 400 instead of being silently turned into `{}`. */
+async function readJsonBody(req, res) {
+	let text;
 	try {
-		const text = await readBody(req);
-		return text === "" ? {} : JSON.parse(text);
-	} catch {
-		return {};
+		text = await readBody(req);
+	} catch (error) {
+		if (res !== undefined && res !== null && typeof res.writeHead === "function" && !res.headersSent) {
+			res.writeHead(400, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+			res.end(JSON.stringify({ ok: false, error: "body too large" }));
+		} else {
+			const err = new Error("body too large");
+			err.status = 400;
+			throw err;
+		}
+		return null;
+	}
+	if (text === "") return {};
+	try {
+		return JSON.parse(text);
+	} catch (error) {
+		if (res !== undefined && res !== null && typeof res.writeHead === "function" && !res.headersSent) {
+			res.writeHead(400, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" });
+			res.end(JSON.stringify({ ok: false, error: "invalid JSON" }));
+		} else {
+			const err = new Error("invalid JSON");
+			err.status = 400;
+			throw err;
+		}
+		return null;
 	}
 }
 
@@ -914,7 +941,7 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 		}
 		if (Array.isArray(saved.pending)) {
 			for (const item of saved.pending.slice(0, 2048)) {
-				if (typeof item?.key !== "string" || !item.key.includes("\0") || typeof item.at !== "number" || Date.now() - item.at >= 7 * 24 * 60 * 60 * 1000 || typeof item.origin !== "string") continue;
+				if (typeof item?.key !== "string" || !item.key.includes("\0") || typeof item.at !== "number" || Date.now() - item.at >= (copy.maxQueueAgeDays ?? 7) * 24 * 60 * 60 * 1000 || typeof item.origin !== "string") continue;
 				if (!mobileSends.has(item.key)) mobileSends.set(item.key, { at: item.at, origin: normalizeOrigin(item.origin) || "" });
 			}
 		}
@@ -1015,7 +1042,8 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 		const subject = store.subject(copy.subject);
 		const results = [];
 		let pending = null;
-		if (target.awaitAck === true && typeof payload?.sessionId === "string" && payload.sessionId !== "") {
+		const graceMs = typeof copy.ackGraceMs === "number" && copy.ackGraceMs > 0 ? copy.ackGraceMs : 0;
+		if (target.awaitAck === true && graceMs > 0 && typeof payload?.sessionId === "string" && payload.sessionId !== "") {
 			pending = {
 				payload,
 				origin: targetOrigin,
@@ -1024,7 +1052,10 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 			};
 			pendingNotices.add(pending);
 			try {
-				await new Promise((resolve) => setTimeout(resolve, NOTICE_ACK_GRACE_MS));
+				await new Promise((resolve) => setTimeout(resolve, graceMs));
+			} catch (error) {
+				// Best-effort: an ACK wait failure must not block delivery.
+				console.warn("[dsh-mobile-maxxing] ack wait failed:", error?.message ?? error);
 			} finally {
 				pendingNotices.delete(pending);
 			}
@@ -1069,7 +1100,7 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 					mobileSends.delete(key);
 					persistOrigins();
 					const turn = turnMobile.get(session.id);
-					if (turn !== undefined && Date.now() - marked.at < 7 * 24 * 60 * 60 * 1000) {
+					if (turn !== undefined && Date.now() - marked.at < (copy.maxQueueAgeDays ?? 7) * 24 * 60 * 60 * 1000) {
 						turn.fromPhone = true;
 						if (marked.origin !== "") {
 							turn.origins.add(marked.origin);
@@ -1199,7 +1230,8 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 						res.end();
 						return;
 					}
-					const body = await readJsonBody(req);
+					const body = await readJsonBody(req, res);
+					if (body === null) return;
 					noteOrigin(req, body);
 					try {
 						// `requestOrigin` prefers the page's explicit
@@ -1233,7 +1265,8 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 						res.end();
 						return;
 					}
-					const body = await readJsonBody(req);
+					const body = await readJsonBody(req, res);
+					if (body === null) return;
 					noteOrigin(req, body);
 					const endpoint = typeof body.endpoint === "string" ? body.endpoint : body.subscription?.endpoint;
 					// Scope the delete to the app that asked: the shared store
@@ -1252,7 +1285,8 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 						res.end();
 						return;
 					}
-					const body = await readJsonBody(req);
+					const body = await readJsonBody(req, res);
+					if (body === null) return;
 					noteOrigin(req, body);
 					const acknowledged = acknowledgeNotice({
 						endpoint: body?.endpoint,
@@ -1273,15 +1307,16 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 						res.end();
 						return;
 					}
-					const body = await readJsonBody(req);
+					const body = await readJsonBody(req, res);
+					if (body === null) return;
 					noteOrigin(req, body);
 					if (typeof body.sessionId !== "string" || body.sessionId === "" || body.sessionId.includes("\0")
 						|| typeof body.requestId !== "string" || body.requestId === "" || body.requestId.length > 256 || body.requestId.includes("\0")) {
 						json(res, 400, { error: "sessionId and requestId are required" });
 						return;
 					}
-					// shortcut: orphaned/failed prompts expire after seven days; extend this for queues kept longer.
-					const cutoff = Date.now() - 7 * 24 * 60 * 60 * 1000;
+					// shortcut: orphaned/failed prompts expire after maxQueueAgeDays; extend via notifyConfig.maxQueueAgeDays.
+					const cutoff = Date.now() - (copy.maxQueueAgeDays ?? 7) * 24 * 60 * 60 * 1000;
 					for (const [key, item] of mobileSends) if (item.at < cutoff) mobileSends.delete(key);
 					const key = body.sessionId + "\0" + body.requestId;
 					if (!mobileSends.has(key) && mobileSends.size >= 2048) {
@@ -1332,7 +1367,8 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 						res.end();
 						return;
 					}
-					const body = await readJsonBody(req);
+					const body = await readJsonBody(req, res);
+					if (body === null) return;
 					noteOrigin(req, body);
 					const sessionId = typeof body.sessionId === "string" ? body.sessionId : "";
 					const strings = copyFor(copy.lang);

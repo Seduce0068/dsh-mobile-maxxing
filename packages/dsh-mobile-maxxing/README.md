@@ -7,13 +7,15 @@ CJK表示の修正は、PC 側の描画を変えない方針のため別パッ�
 
 > English: [Jump to the English section](#english)
 
+> 上流 [`kuraneko1/dsh-mobile-maxxing`](https://github.com/kuraneko1/dsh-mobile-maxxing) の fork です。配布元・更新リンクは `Seduce0068` に統一し、Goal 中間ラウンドの通知抑制、standalone の pull-to-refresh、ターンレール左右切替、PWA 静的シェル限定の anonymous 配信、`requestRejection` 不在での 503 修正を追加しています。詳細は [統合リリースノート](../../RELEASE-NOTES-v1.0.19.md) と [USAGE.ja.md](docs/USAGE.ja.md) を参照してください。
+
 ![インストールカード](docs/install-card.png)
 
 ## インストール
 
 
 ```sh
-dsh plugin --profile web add https://github.com/kuraneko1/dsh-mobile-maxxing
+dsh plugin --profile web add https://github.com/Seduce0068/dsh-mobile-maxxing
 # DSH を再起動して読み込む（例: systemctl --user restart dsh-web.service）
 ```
 
@@ -23,7 +25,7 @@ dsh plugin --profile web add https://github.com/kuraneko1/dsh-mobile-maxxing
 ```json
 {
   "dependencies": {
-    "dsh-mobile-maxxing": "https://github.com/kuraneko1/dsh-mobile-maxxing/releases/download/v1.0.9/dsh-mobile-maxxing-1.0.9.tgz"
+    "dsh-mobile-maxxing": "https://github.com/Seduce0068/dsh-mobile-maxxing/releases/download/v1.0.19/dsh-mobile-maxxing-1.0.19.tgz"
   },
   "dsh": {
     "profile": {
@@ -48,10 +50,10 @@ dsh plugin --profile web add link:/path/to/dsh-mobile-maxxing
 含まれず、自動では有効になりません）。
 
 ```sh
-dsh plugin --profile web add kuraneko1/dsh-locale-ja
+dsh plugin --profile web add Seduce0068/dsh-locale-ja
 ```
 
-詳細は [dsh-locale-ja リポジトリ](https://github.com/kuraneko1/dsh-locale-ja) を参照。
+詳細は [dsh-locale-ja リポジトリ](https://github.com/Seduce0068/dsh-locale-ja) を参照。
 DSH 0.2.2-alpha.2 は本体に日本語を同梱しているので、このパッケージは要りません。
 
 ## できること
@@ -67,7 +69,7 @@ DSH 0.2.2-alpha.2 は本体に日本語を同梱しているので、このパ�
 | チャット表示（この端末のみ） | 作業の詳細・折りたたみ時機・実行中の Enter・性能表示を、この端末だけ上書き。共有設定は変更しない |
 | モバイル操作の細部 | ターミナルだけダーク、上端で過去ログを自動読み込み、Trajectory タブの到達性、サブエージェント一覧の見出しと「実行中を上に」、ファイル検索のクリア、モデルメニューのセーフエリア、左端スワイプで戻る |
 | CJK 表示の修正（任意） | 別パッケージ `rdsh-markdown-cjk` を入れた場合のみ。このパッケージ本体は PC 側を変えないため、Markdown レンダラを書き換えません |
-| 日本語 UI（任意） | 別パッケージ `dsh-locale-ja`（`dsh plugin --profile web add kuraneko1/dsh-locale-ja`）を入れた場合のみ。この tarball には含まれず、自動で有効になりません。DSH 0.2.2-alpha.2 は本体に日本語を同梱 |
+| 日本語 UI（任意） | 別パッケージ `dsh-locale-ja`（`dsh plugin --profile web add Seduce0068/dsh-locale-ja`）を入れた場合のみ。この tarball には含まれず、自動で有効になりません。DSH 0.2.2-alpha.2 は本体に日本語を同梱 |
 
 ## もっと詳しく
 
@@ -75,6 +77,7 @@ DSH 0.2.2-alpha.2 は本体に日本語を同梱しているので、このパ�
 
 - **日本語**: [`docs/USAGE.ja.md`](docs/USAGE.ja.md)
 - **English**: [`docs/USAGE.en.md`](docs/USAGE.en.md)
+- **简体中文**: [`docs/USAGE.zh-CN.md`](docs/USAGE.zh-CN.md)
 
 ## 開発
 
@@ -95,11 +98,17 @@ The CJK autolink fix stays a separate package (`rdsh-markdown-cjk`) because this
 leaves the PC renderer untouched. **It installs on a stock DSH** — the core needs no other `rdsh-*`
 plugin and no external npm package.
 
+> This is a fork of upstream [`kuraneko1/dsh-mobile-maxxing`](https://github.com/kuraneko1/dsh-mobile-maxxing).
+> Distribution and update links point at `Seduce0068`; it adds silent intermediate goal rounds,
+> standalone pull-to-refresh, a device-local left/right turn rail switch, anonymous static PWA
+> shell assets only, and a 503 fix for runtimes without `requestRejection`. See the
+> [combined release notes](../../RELEASE-NOTES-v1.0.19.md) and [USAGE.en.md](docs/USAGE.en.md).
+
 ## Install
 
 
 ```sh
-dsh plugin --profile web add https://github.com/kuraneko1/dsh-mobile-maxxing
+dsh plugin --profile web add https://github.com/Seduce0068/dsh-mobile-maxxing
 # then restart DSH to load it (e.g. systemctl --user restart dsh-web.service)
 ```
 
@@ -109,7 +118,7 @@ dsh plugin --profile web add https://github.com/kuraneko1/dsh-mobile-maxxing
 ```json
 {
   "dependencies": {
-    "dsh-mobile-maxxing": "https://github.com/kuraneko1/dsh-mobile-maxxing/releases/download/v1.0.9/dsh-mobile-maxxing-1.0.9.tgz"
+    "dsh-mobile-maxxing": "https://github.com/Seduce0068/dsh-mobile-maxxing/releases/download/v1.0.19/dsh-mobile-maxxing-1.0.19.tgz"
   },
   "dsh": {
     "profile": {
@@ -134,10 +143,10 @@ is owned only by the optional separate `dsh-locale-ja` package (not in this tarb
 auto-enabled):
 
 ```sh
-dsh plugin --profile web add kuraneko1/dsh-locale-ja
+dsh plugin --profile web add Seduce0068/dsh-locale-ja
 ```
 
-See the [dsh-locale-ja repository](https://github.com/kuraneko1/dsh-locale-ja) for details.
+See the [dsh-locale-ja repository](https://github.com/Seduce0068/dsh-locale-ja) for details.
 DSH 0.2.2-alpha.2 ships Japanese itself and does not need this package.
 local-tarball install.
 
@@ -154,12 +163,13 @@ local-tarball install.
 | Chat view (this device) | Work-details verbosity, collapse timing, busy Enter and performance detail overridden for this browser only |
 | Mobile polish | Terminal-only dark, older history at scroll-to-top, Trajectory tab reachability, subagent-list heading with "Running first", file-search clear, model-menu safe area, left-edge swipe back |
 | CJK rendering (optional) | Only with the separate `rdsh-markdown-cjk` package; this package leaves the Markdown renderer stock to avoid changing the PC |
-| Japanese UI (optional) | Only with the separate `dsh-locale-ja` package (`dsh plugin --profile web add kuraneko1/dsh-locale-ja`); it is not in this tarball and is never enabled automatically. DSH 0.2.2-alpha.2 ships Japanese itself |
+| Japanese UI (optional) | Only with the separate `dsh-locale-ja` package (`dsh plugin --profile web add Seduce0068/dsh-locale-ja`); it is not in this tarball and is never enabled automatically. DSH 0.2.2-alpha.2 ships Japanese itself |
 
 ## More detail
 
 - **English**: [`docs/USAGE.en.md`](docs/USAGE.en.md)
 - **日本語**: [`docs/USAGE.ja.md`](docs/USAGE.ja.md)
+- **简体中文**: [`docs/USAGE.zh-CN.md`](docs/USAGE.zh-CN.md)
 
 ## Development
 

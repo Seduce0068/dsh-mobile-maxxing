@@ -2,7 +2,10 @@
 
 Everything `dsh-mobile-maxxing` does, in detail. **For installation see the [README](../README.md#install).**
 
-日本語: [USAGE.ja.md](USAGE.ja.md)
+日本語: [USAGE.ja.md](USAGE.ja.md) · 简体中文: [USAGE.zh-CN.md](USAGE.zh-CN.md)
+
+> This distribution is a fork of upstream [`kuraneko1/dsh-mobile-maxxing`](https://github.com/kuraneko1/dsh-mobile-maxxing).
+> Distribution and update-check URLs are unified on `Seduce0068/dsh-mobile-maxxing`.
 
 ## What this package is
 
@@ -19,6 +22,52 @@ separate package because it rewrites the PC renderer.
 would register one module per package and scatter the install, the settings and the
 enablement. The parts are independent, so merging them costs nothing. The CJK fix stays
 separate because it changes the PC renderer.
+
+## Fork-specific behaviour (v1.0.10+)
+
+### Intermediate goal rounds are silent
+
+Automatic goal rounds are admitted with `source.kind === "goal"`. The host marks that session
+and suppresses both the in-app banner and Web Push for the matching `turn/end`. An ordinary
+human message clears the marker, so later manual turns notify as usual. Only the round that
+moves the goal to `phase: "complete"` is delivered as a completion notice
+(evidence: `db2c6b9`, [combined release notes](../../../RELEASE-NOTES-v1.0.19.md)).
+
+### Pull-to-refresh on standalone phones
+
+In `navigator.standalone` phone apps (`data-dsh-mobile-maxxing="standalone"`), a top-edge pull
+refreshes the page again. Only the vertical axis is reopened with
+`overscroll-behavior-y: auto`; horizontal `overscroll-behavior: none` stays in place for the
+drawer and edge gestures. The `100dvh` grid and `overflow: hidden` layout are untouched. The
+same fix re-shows the turn rail that upstream hides below 900px, scoped to standalone phones
+(evidence: `e7b696c`).
+
+### Turn rail side switch
+
+**Settings → Mobile → Display → "Turn rail position"** puts the conversation's turn rail on
+the left or right. The value is stored as `dsh-mobile-maxxing:turn-rail-side` in this browser's
+`localStorage` and drives the root `data-rdsh-turn-rail` attribute that anchors the CSS.
+The default is `left`; anything other than `right` means left. Shared settings and the PC view
+are unaffected (evidence: `b7d87ae`, `c388c0d`, `43b2307`).
+
+### Anonymous PWA shell assets only
+
+A cold PWA launch fetches the manifest, `sw.js` and icons before any session cookie exists, so
+only those static shell routes are registered with `auth: "anonymous"`. Conversations, `/api`
+and update checks still require authentication (evidence: `259799c`).
+
+### Update-check 503 fix (no `requestRejection`)
+
+Newer DSH runtimes no longer expose `connection.requestRejection`. The old guard returned 503
+for every update check on such runtimes; the guard now calls it only when present and otherwise
+relies on the webServer route's live Peer check. Push registration received the same
+compatibility fix (evidence: `f994d9f`, `8669231`).
+
+### Distribution owner unified
+
+The plugin auto-update URL, `RELEASE_URL`, the settings release link and the bundle installer's
+default base URL all point at `Seduce0068/dsh-mobile-maxxing`
+(evidence: `e33a5bc`, `6aa76ac`, [combined release notes](../../../RELEASE-NOTES-v1.0.19.md)).
 
 ## What it does
 
