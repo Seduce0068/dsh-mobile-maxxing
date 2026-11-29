@@ -1334,7 +1334,10 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       // installer output as secondary detail. The server sends a stable code;
       // anything it does not know becomes "unknown" rather than raw stderr.
       const [failure, setFailure] = useState(null);
-      const repository = "https://github.com/kuraneko1/dsh-mobile-maxxing/releases";
+      // Keep the settings link on our fork: the server's RELEASE_URL already
+      // points here, and a stale upstream link would send users to the
+      // unpatched build.
+      const repository = "https://github.com/Seduce0068/dsh-mobile-maxxing/releases";
       const describeFailure = (data, fallback) => {
         const code = typeof data?.code === "string" && UPDATE_FAILURES.has(data.code) ? data.code : "unknown";
         const detail = typeof data?.detail === "string" ? data.detail.trim() : "";
