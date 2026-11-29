@@ -26,7 +26,7 @@ const COPY = CONFIG.copy && typeof CONFIG.copy === "object" ? CONFIG.copy : {};
 const DOCUMENT_LANG = typeof CONFIG.lang === "string" ? CONFIG.lang.replace(/[^A-Za-z0-9-]/g, "") || "en" : "en";
 const copy = (key, fallback) => (typeof COPY[key] === "string" && COPY[key] !== "" ? COPY[key] : fallback);
 /* cache-bump 2026-11-28: refresh client.js with loading-hint suppression */
-/* cache-bump 2026-11-29: ship 1.0.18 private-mode rail fix. */
+/* cache-bump 2026-11-29: ship 1.0.19 push banner auto-dismiss. */
 const CACHE_PREFIX = "dsh-mobile-maxxing-";
 const CACHE_NAME = CACHE_PREFIX + BUILD;
 const MAX_STATIC_ENTRIES = 250;
