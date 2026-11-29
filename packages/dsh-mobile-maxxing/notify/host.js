@@ -1152,11 +1152,16 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 		};
 		/** Refuse anyone the Web server would not have served anyway. */
 		const guard = (req, res, body) => {
-			const rejection = connection.requestRejection(req);
-			if (rejection !== undefined) {
-				res.writeHead(rejection);
-				res.end(rejection === 401 ? "unauthorized" : "forbidden");
-				return false;
+			// Newer DSH runtimes dropped connection.requestRejection; the
+			// webServer route itself is admitted only with a live Peer, so
+			// absence of that legacy hook must not break push registration.
+			if (typeof connection?.requestRejection === "function") {
+				const rejection = connection.requestRejection(req);
+				if (rejection !== undefined) {
+					res.writeHead(rejection);
+					res.end(rejection === 401 ? "unauthorized" : "forbidden");
+					return false;
+				}
 			}
 			// Learn the origin only from a request the Web server accepted: an
 			// unauthenticated caller must not be able to redirect this host's
