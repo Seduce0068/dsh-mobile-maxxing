@@ -8832,6 +8832,9 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
           previousStatuses.current = statuses;
           if (previous !== null && previous !== undefined) {
             emitLocalNotices(previous, statuses, byId);
+            // Acknowledge only dismisses the host's unread flag; close the
+            // worker's requireInteraction banner for the session just read.
+            dismissReadSession(previous, statuses);
           }
         } catch (error) {
           console.error("[rdsh-mobile-ux] local notification diff failed", error);
@@ -14743,6 +14746,46 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
     }
 
     /**
+     * Tell the worker to close the sticky OS banner for a session the user
+     * just read. The host's ACK already flipped `completionUnread`; the worker
+     * owns the `requireInteraction` notification and only it can close one.
+     */
+    function dismissSessionNotification(sessionId) {
+      if (typeof sessionId !== "string" || sessionId === "") return;
+      const controller = navigator.serviceWorker?.controller;
+      if (controller === null || controller === undefined || typeof controller.postMessage !== "function") return;
+      try {
+        controller.postMessage({ type: "dsh-mobile-maxxing:dismiss-session", sessionId });
+      } catch {
+        /* a worker that went away needs no dismissal */
+      }
+    }
+
+    /**
+     * Dismiss the shown session's sticky banner once its unread state clears.
+     *
+     * Scoped to the session currently in the transcript so opening one session
+     * cannot close another's banner. Fires on a true→false unread edge or on a
+     * pending interaction being answered, so a session that is still waiting
+     * keeps its banner.
+     */
+    function dismissReadSession(previousStatuses, statuses) {
+      if (!phone()) return;
+      const shown = shownSessionId();
+      if (shown === "") return;
+      const read = statuses?.get?.(shown);
+      if (read === null || read === undefined) return;
+      if (read.completionUnread !== false
+        || (read.pendingInteraction !== null && read.pendingInteraction !== undefined)) return;
+      const before = previousStatuses?.get?.(shown);
+      if (before === null || before === undefined) return;
+      const wasUnread = before.completionUnread === true;
+      const hadInteraction = before.pendingInteraction !== null && before.pendingInteraction !== undefined;
+      if (!wasUnread && !hadInteraction) return;
+      dismissSessionNotification(shown);
+    }
+
+    /**
      * Raise the local banners for one status transition.
      *
      * The thin half of the watcher: the diff above decides, `notifyUser` gates
@@ -15016,7 +15059,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
     /** The session the chat is currently showing, read from the DOM. */
     function shownSessionId() {
       try {
-        return document.querySelector("[data-conversation-session]")?.getAttribute("data-conversation-session") ?? "";
+        return String(document.querySelector("[data-conversation-session]")?.getAttribute("data-conversation-session") ?? "").trim();
       } catch {
         return "";
       }
