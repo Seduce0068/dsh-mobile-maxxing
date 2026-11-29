@@ -522,6 +522,20 @@ self.addEventListener("message", (event) => {
 	if (data.type === "PING" && event.ports !== null && event.ports.length > 0) {
 		event.ports[0].postMessage({ type: "PONG", build: BUILD, cache: CACHE_NAME });
 	}
+	if (data.type === "dsh-mobile-maxxing:dismiss-session") {
+		// A page read this session; close only its sticky banner. The tag is
+		// the same one the push handler used, so no other session is touched.
+		// A missing or empty id must not fall back to the shared notice tag.
+		const sessionId = data.sessionId;
+		if (typeof sessionId !== "string" || sessionId === "") return;
+		event.waitUntil((async () => {
+			const notifications = await self.registration.getNotifications({
+				tag: `dsh-mobile-maxxing:${sessionId}`,
+				includeTriggeringNotification: false,
+			});
+			for (const notification of notifications) notification.close();
+		})());
+	}
 });
 
 /**
