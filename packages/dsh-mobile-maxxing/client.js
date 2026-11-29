@@ -16599,7 +16599,7 @@ html[data-rdsh-anim="none"] [data-rdsh-running] [data-rdsh-session-title]::after
      horizontal anchor; the display rule above stays in force for both sides.
      Hashed module classes are matched by substring so a rebuild cannot break it. */
   html[data-rdsh-device-mode="mobile"][data-dsh-mobile-maxxing="standalone"][data-rdsh-turn-rail="right"]
-    [class*="_slot"] > nav[class*="_frame"] { left: auto !important; right: 12px !important; }
+    [class*="_slot"] > nav[class*="_frame"] { left: auto !important; right: 4px !important; }
   body { display: grid !important; grid-template-rows: 100dvh !important; }
   #root { height: 100% !important; min-height: 0 !important; box-sizing: border-box !important; }
   /* #145: iOS Safari's text autosizing inflates block text from the block's
