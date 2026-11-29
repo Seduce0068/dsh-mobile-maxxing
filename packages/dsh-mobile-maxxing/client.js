@@ -2628,7 +2628,8 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
     // writeOwnedAttribute so the MutationObserver does not see a no-op record.
     function applyTurnRailSide() {
       if (!phone()) return;
-      const side = readTurnRailSide();
+      // Use the in-memory state so private mode (failed localStorage writes) keeps state and DOM in sync.
+      const side = state.turnRailSide === "right" ? "right" : "left";
       if (document.documentElement.getAttribute("data-rdsh-turn-rail") !== side) {
         writeOwnedAttribute(document.documentElement, "data-rdsh-turn-rail", side);
       }
