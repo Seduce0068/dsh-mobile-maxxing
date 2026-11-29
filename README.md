@@ -3,20 +3,22 @@
 DeepSeek Harness（DSH）の Web UI を、スマートフォンとタブレットで快適に使うためのプラグイン群です。
 PWA、モバイルレイアウト、通知、Markdown 表、日本語 UI を、必要なものだけ導入できます。
 
-**[最新リリース v1.0.9](https://github.com/kuraneko1/dsh-mobile-maxxing/releases/tag/v1.0.9)** · **[リリースノート](RELEASE-NOTES-v1.0.9.md)** · **[English](README.en.md)** · **[简体中文](README.zh-CN.md)**
+**[最新リリース v1.0.19](https://github.com/Seduce0068/dsh-mobile-maxxing/releases/tag/v1.0.19)** · **[リリースノート](RELEASE-NOTES-v1.0.19.md)** · **[English](README.en.md)** · **[简体中文](README.zh-CN.md)**
+
+> これは [@kuraneko1 の上流リポジトリ](https://github.com/kuraneko1/dsh-mobile-maxxing) の fork です。配布元と更新チェックは `Seduce0068/dsh-mobile-maxxing` に統一しています。上流の実装・貢献は[貢献者](#貢献者)にクレジットとして残しています。
 
 - モバイル本体は素の DSH にそのまま導入でき、通知用の外部ライブラリも不要です。
 - 画面幅ではなく端末を判定するため、狭い PC ウィンドウやタッチ対応 Windows PC をモバイル扱いしません。
 - PC ではモバイル用の UI・表スタイルを構築せず、標準の DSH を保ちます。
 - 端末側の見た目や入力設定はブラウザごとに保存し、ホストの共有設定を書き換えません。
 
-> v1.0.7 は撤回済みのため再利用しません。実機未確認事項と既知の制限は[リリースノート](RELEASE-NOTES-v1.0.9.md)に明記しています。
+> v1.0.7 は撤回済みのため再利用しません。fork 固有の変更を含む v1.0.10〜v1.0.19 の履歴は[統合リリースノート](RELEASE-NOTES-v1.0.19.md)に、実機未確認事項と既知の制限は同ノートと[詳細な使い方](packages/dsh-mobile-maxxing/docs/USAGE.ja.md)に明記しています。
 
 ## コンポーネント
 
 | コンポーネント | 役割 | 現在の版 | ソース |
 | --- | --- | --- | --- |
-| `dsh-mobile-maxxing` | PWA、通知、モバイル UX | 1.0.9 | このリポジトリ |
+| `dsh-mobile-maxxing` | PWA、通知、モバイル UX | 1.0.19 | [Seduce0068/dsh-mobile-maxxing](https://github.com/Seduce0068/dsh-mobile-maxxing)（fork） |
 | `dsh-md-rendering` | モバイルの Markdown 表表示 | 0.1.4 | [kuraneko1/dsh-md-rendering](https://github.com/kuraneko1/dsh-md-rendering) / [`packages/dsh-md-rendering`](packages/dsh-md-rendering) |
 | `dsh-locale-ja` | 65名前空間・2915キーの日本語 UI | 0.1.4 | [kuraneko1/dsh-locale-ja](https://github.com/kuraneko1/dsh-locale-ja) / [`packages/dsh-locale-ja`](packages/dsh-locale-ja) |
 
@@ -39,34 +41,34 @@ CJK の自動リンク修正は、PC の描画を変えない方針のため、�
 次の1つのインストール用URLから導入できます。
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/kuraneko1/dsh-mobile-maxxing/main/scripts/install-mobile-bundle.mjs | node --input-type=module
+curl -fsSL https://raw.githubusercontent.com/Seduce0068/dsh-mobile-maxxing/main/scripts/install-mobile-bundle.mjs | node --input-type=module
 ```
 
-既定では `web` プロファイルへ、本体はリリース `v1.0.9` に固定、日本語化も同リリースの `0.1.4` 成果物、表表示は `v1.0.9` の `0.1.4` 成果物を導入します。
+既定では `web` プロファイルへ、本体はリリース `v1.0.19` に固定、日本語化も同リリースの `0.1.4` 成果物、表表示は `v1.0.19` の `0.1.4` 成果物を導入します。
 導入後は DSH を再起動し、ブラウザを再読み込みしてください。
 
 別のプロファイルを使う場合:
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/kuraneko1/dsh-mobile-maxxing/main/scripts/install-mobile-bundle.mjs | DSH_PROFILE=web-mobile node --input-type=module
+curl -fsSL https://raw.githubusercontent.com/Seduce0068/dsh-mobile-maxxing/main/scripts/install-mobile-bundle.mjs | DSH_PROFILE=web-mobile node --input-type=module
 ```
 
 ### 本体だけを導入
 
 ```sh
-dsh plugin --profile web add https://github.com/kuraneko1/dsh-mobile-maxxing
+dsh plugin --profile web add https://github.com/Seduce0068/dsh-mobile-maxxing
 ```
 
 ### 日本語 UI だけを追加
 
 ```sh
-dsh plugin --profile web add github:kuraneko1/dsh-locale-ja
+dsh plugin --profile web add github:Seduce0068/dsh-locale-ja
 ```
 
 ### Markdown 表だけを追加
 
 ```sh
-dsh plugin --profile web add https://github.com/kuraneko1/dsh-mobile-maxxing/releases/download/v1.0.9/dsh-md-rendering-0.1.4.tgz
+dsh plugin --profile web add https://github.com/Seduce0068/dsh-mobile-maxxing/releases/download/v1.0.19/dsh-md-rendering-0.1.4.tgz
 ```
 
 `dsh plugin --profile web add` は依存と bundle の両方を更新します。`cd ~/.dsh/profiles/web` は不要です。
@@ -157,12 +159,25 @@ v1.0.0 では、通知の信頼性と安全性も強化しています。
 
 詳しくは [`packages/dsh-locale-ja/README.md`](packages/dsh-locale-ja/README.md) を参照してください。
 
+## fork 固有の挙動（v1.0.10 以降）
+
+上流 [`kuraneko1/dsh-mobile-maxxing`](https://github.com/kuraneko1/dsh-mobile-maxxing) からの fork で、次の挙動が追加・修正されています。各変更の根拠となるコミットは[統合リリースノート](RELEASE-NOTES-v1.0.19.md)に記載しています。
+
+- **goal の中間ラウンドは通知しない** — Goal が automatic に回す中間ラウンド（`source.kind === "goal"`）は、アプリ内バナーも Web Push も抑制します。Goal を `complete` にする最終ラウンドと、人間が送った通常ターンは今までどおり通知します（`db2c6b9`）。
+- **standalone 端末の pull-to-refresh** — ホーム画面に追加した phone では上端からの引っ張り更新が復活しました。縦方向の `overscroll-behavior` だけを允许的横方向のドロワー／エッジジェスチャは抑制したままです（`e7b696c`）。
+- **ターンレールの左右切替** — 設定 → モバイル →「表示」の「ターンレールの位置」で左／右を選べます。値はこのブラウザの `localStorage` に保存され、共有設定と PC の表示には影響しません（`b7d87ae`, `c388c0d`, `43b2307`）。
+- **PWA シェルの静的アセットだけ anonymous** — manifest / `sw.js` / アイコンなどの静的シェルは cold launch 時に Cookie が無くても配信します。会話・`/api`・更新確認などは認証必須のままです（`259799c`）。
+- **更新チェックの 503 を修正** — 新しい DSH ランタイムには `connection.requestRejection` が無いため、そのメソッドが無いときに更新確認を 503 で落とさないようにしました。Push 登録も同じ互換修正が入っています（`f994d9f`, `8669231`）。
+- **配布元の統一** — プラグインの更新 URL と設定画面のリンクは `Seduce0068/dsh-mobile-maxxing` を指します（`e33a5bc`, `6aa76ac`）。
+
+詳細は [詳しい使い方（日本語）](packages/dsh-mobile-maxxing/docs/USAGE.ja.md) を参照してください。
+
 ## インストーラーの設定
 
 | 環境変数 | 用途 | 既定 |
 | --- | --- | --- |
 | `DSH_PROFILE` | 導入先プロファイル | `web` |
-| `DSH_BUNDLE_TAG` | 本体を固定する Git ref と、表 tarball を含むリリースタグ | `v1.0.9`（本体もこのタグに固定） |
+| `DSH_BUNDLE_TAG` | 本体を固定する Git ref と、表 tarball を含むリリースタグ | `v1.0.19`（本体もこのタグに固定） |
 | `DSH_BUNDLE_BASE_URL` | 表 tarball のダウンロード元 | 指定タグの GitHub Releases |
 | `DSH_LOCALE_VERSION` | 同じリリースから導入する日本語化の版 | `0.1.4` |
 | `DSH_LOCALE_REF` | 指定した場合だけ日本語化をGit refから導入 | 未指定（リリース成果物を使用） |
@@ -172,13 +187,13 @@ v1.0.0 では、通知の信頼性と安全性も強化しています。
 
 ```sh
 DSH_PROFILE=web-mobile \
-DSH_BUNDLE_TAG=v1.0.9 \
+DSH_BUNDLE_TAG=v1.0.19 \
 DSH_LOCALE_REF=main \
 DSH_MD_VERSION=0.1.4 \
   node scripts/install-mobile-bundle.mjs
 ```
 
-本体は既定で `DSH_BUNDLE_TAG` のタグ（`v1.0.9`）に固定されます。`DSH_BUNDLE_TAG` を指定すると、本体と表 tarball の両方がその ref に切り替わります。指定したリリースに、対応する表 tarball が必要です。
+本体は既定で `DSH_BUNDLE_TAG` のタグ（`v1.0.19`）に固定されます。`DSH_BUNDLE_TAG` を指定すると、本体と表 tarball の両方がその ref に切り替わります。指定したリリースに、対応する表 tarball が必要です。
 
 ## トラブルシューティング
 
@@ -212,7 +227,9 @@ pnpm は URL 単位でキャッシュします。版なし URL の内容だけ�
 - [本体パッケージの README](packages/dsh-mobile-maxxing/README.md)
 - [開発メモ](CONTRIBUTING.md)
 - [実装の参考元](CONTRIBUTING.md#実装の参考元)
-- [v1.0.0 リリースノート](RELEASE-NOTES-v1.0.0.md)
+- [v1.0.10〜v1.0.19 統合リリースノート（fork の変更履歴）](RELEASE-NOTES-v1.0.19.md)
+- [v1.0.9 リリースノート（上流）](RELEASE-NOTES-v1.0.9.md)
+- [v1.0.0 リリースノート（上流）](RELEASE-NOTES-v1.0.0.md)
 
 ## 開発
 
@@ -271,7 +288,7 @@ README の版付きURLは `pack-all` が更新します。版なしURLを再利�
 - [@PyGuy2](https://github.com/PyGuy2) — 開発貢献
 - Issue 報告・検証・改善提案: [@neutron42-jp](https://github.com/neutron42-jp), [@tjm8874](https://github.com/tjm8874), [@henaxxx](https://github.com/henaxxx), [@onemunanoyo](https://github.com/onemunanoyo), コードレビューと検証に協力いただいた皆さん
 
-貢献内容の詳細は [v1.0.9 リリースノート](RELEASE-NOTES-v1.0.9.md) および [v1.0.0 リリースノート](RELEASE-NOTES-v1.0.0.md) にも記載しています。
+貢献内容の詳細は [v1.0.9 リリースノート](RELEASE-NOTES-v1.0.9.md) と [v1.0.0 リリースノート](RELEASE-NOTES-v1.0.0.md) に、fork 側の変更は [v1.0.10〜v1.0.19 統合リリースノート](RELEASE-NOTES-v1.0.19.md) に記載しています。
 
 ## License
 

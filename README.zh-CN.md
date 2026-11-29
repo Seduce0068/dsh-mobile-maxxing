@@ -4,7 +4,9 @@
 
 本项目提供一组插件，用于改善 DSH（DeepSeek Harness）Web UI 在手机和平板电脑上的使用体验。涵盖 PWA、移动端布局、通知、Markdown 表格和日语 UI，可按需安装相应组件。
 
-**[最新发布 v1.0.9](https://github.com/kuraneko1/dsh-mobile-maxxing/releases/tag/v1.0.9)** · **[发布说明（日语）](RELEASE-NOTES-v1.0.9.md)**
+**[最新发布 v1.0.19](https://github.com/Seduce0068/dsh-mobile-maxxing/releases/tag/v1.0.19)** · **[fork 发布说明（v1.0.10–v1.0.19）](RELEASE-NOTES-v1.0.19.md)**
+
+> 本项目是 [@kuraneko1 上游仓库](https://github.com/kuraneko1/dsh-mobile-maxxing) 的 fork。发布来源与更新检查统一指向 `Seduce0068/dsh-mobile-maxxing`；上游实现与贡献者信息保留在[贡献者](#贡献者)中。
 
 - 移动端主插件可以直接安装在原生 DSH 上，无需安装任何额外的第三方推送通知库。
 - 根据设备类型判定是否启用移动模式，不以窗口宽度作为依据，因此窄屏 PC 窗口或支持触控的 Windows PC 不会被误识别为移动设备。
@@ -15,7 +17,7 @@
 
 | 组件 | 作用 | 当前版本 | 来源 |
 | --- | --- | --- | --- |
-| `dsh-mobile-maxxing` | PWA、通知、移动端用户体验（UX） | 1.0.9 | 本仓库 |
+| `dsh-mobile-maxxing` | PWA、通知、移动端用户体验（UX） | 1.0.19 | [Seduce0068/dsh-mobile-maxxing](https://github.com/Seduce0068/dsh-mobile-maxxing)（fork） |
 | `dsh-md-rendering` | 移动端 Markdown 表格渲染 | 0.1.4 | [kuraneko1/dsh-md-rendering](https://github.com/kuraneko1/dsh-md-rendering) / [`packages/dsh-md-rendering`](packages/dsh-md-rendering) |
 | `dsh-locale-ja` | 日语界面（包含 65 个命名空间、2915 个词条） | 0.1.4 | [kuraneko1/dsh-locale-ja](https://github.com/kuraneko1/dsh-locale-ja) / [`packages/dsh-locale-ja`](packages/dsh-locale-ja) |
 
@@ -38,35 +40,35 @@
 可以使用以下安装 URL 一次性完成安装：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/kuraneko1/dsh-mobile-maxxing/main/scripts/install-mobile-bundle.mjs | node --input-type=module
+curl -fsSL https://raw.githubusercontent.com/Seduce0068/dsh-mobile-maxxing/main/scripts/install-mobile-bundle.mjs | node --input-type=module
 ```
 
-默认情况下，该操作会将组件安装至 `web` profile 中。其中，移动端主插件固定安装 `v1.0.9` 发布版本，日语语言包安装 `v1.0.9` 发布中的 `0.1.4` 版本安装包，Markdown 表格插件则安装 `v1.0.9` 发布中的 `0.1.4` 版本安装包。
+默认情况下，该操作会将组件安装至 `web` profile 中。其中，移动端主插件固定安装 `v1.0.19` 发布版本，日语语言包安装 `v1.0.19` 发布中的 `0.1.4` 版本安装包，Markdown 表格插件则安装 `v1.0.19` 发布中的 `0.1.4` 版本安装包。
 安装完成后，请重启 DSH 并刷新浏览器页面。
 
 若需使用其他 profile：
 
 ```sh
-curl -fsSL https://raw.githubusercontent.com/kuraneko1/dsh-mobile-maxxing/main/scripts/install-mobile-bundle.mjs | DSH_PROFILE=web-mobile node --input-type=module
+curl -fsSL https://raw.githubusercontent.com/Seduce0068/dsh-mobile-maxxing/main/scripts/install-mobile-bundle.mjs | DSH_PROFILE=web-mobile node --input-type=module
 ```
 
 ### 仅安装移动端主插件
 
 ```sh
-dsh plugin --profile web add https://github.com/kuraneko1/dsh-mobile-maxxing
+dsh plugin --profile web add https://github.com/Seduce0068/dsh-mobile-maxxing
 # 然后重启 DSH 以加载插件 (例如 systemctl --user restart dsh-web.service)
 ```
 
 ### 仅添加日语界面
 
 ```sh
-dsh plugin --profile web add github:kuraneko1/dsh-locale-ja
+dsh plugin --profile web add github:Seduce0068/dsh-locale-ja
 ```
 
 ### 仅添加 Markdown 表格支持
 
 ```sh
-dsh plugin --profile web add https://github.com/kuraneko1/dsh-mobile-maxxing/releases/download/v1.0.9/dsh-md-rendering-0.1.4.tgz
+dsh plugin --profile web add https://github.com/Seduce0068/dsh-mobile-maxxing/releases/download/v1.0.19/dsh-md-rendering-0.1.4.tgz
 ```
 
 执行 `dsh plugin --profile web add` 会同时更新依赖和 bundle 列表，无需先执行 `cd ~/.dsh/profiles/web`。
@@ -160,7 +162,7 @@ v1.0.0 版本还增强了通知的可靠性与安全性：
 | 环境变量 | 用途 | 默认值 |
 | --- | --- | --- |
 | `DSH_PROFILE` | 安装目标 profile | `web` |
-| `DSH_BUNDLE_TAG` | 指定 Markdown 表格插件安装包所在的发布标签；移动端主插件也会使用相同的 Git 分支或标签 | `v1.0.9`（移动端主插件也固定到该标签） |
+| `DSH_BUNDLE_TAG` | 指定 Markdown 表格插件安装包所在的发布标签；移动端主插件也会使用相同的 Git 分支或标签 | `v1.0.19`（移动端主插件也固定到该标签） |
 | `DSH_BUNDLE_BASE_URL` | Markdown 表格插件安装包的基础下载 URL | 指定发布标签对应的 GitHub Releases 下载地址 |
 | `DSH_LOCALE_VERSION` | 同一发布中的日语语言包版本 | `0.1.4` |
 | `DSH_LOCALE_REF` | 指定时改用 Git 分支或标签 | 未指定 |
@@ -170,13 +172,13 @@ v1.0.0 版本还增强了通知的可靠性与安全性：
 
 ```sh
 DSH_PROFILE=web-mobile \
-DSH_BUNDLE_TAG=v1.0.9 \
+DSH_BUNDLE_TAG=v1.0.19 \
 DSH_LOCALE_REF=main \
 DSH_MD_VERSION=0.1.4 \
   node scripts/install-mobile-bundle.mjs
 ```
 
-未设置 `DSH_BUNDLE_TAG` 时，移动端主插件与表格插件都固定安装该标签（`v1.0.9`）的发布版本；显式设置后，则从该值对应的 Git 分支或标签安装。
+未设置 `DSH_BUNDLE_TAG` 时，移动端主插件与表格插件都固定安装该标签（`v1.0.19`）的发布版本；显式设置后，则从该值对应的 Git 分支或标签安装。
 
 若未自定义 `DSH_BUNDLE_BASE_URL`，指定的 GitHub Release 中必须包含与 `DSH_MD_VERSION` 对应的 Markdown 表格插件安装包，例如 `dsh-md-rendering-0.1.4.tgz`。
 
@@ -206,14 +208,29 @@ pnpm 按 URL 缓存安装包。更新时，请使用带版本号的安装包（t
 
 这是预期行为。`dsh-md-rendering` 仅适用于移动端，在 PC 端不会注册相关样式。
 
+## fork 特有的行为（v1.0.10 起）
+
+以下是在上游 [`kuraneko1/dsh-mobile-maxxing`](https://github.com/kuraneko1/dsh-mobile-maxxing) 之上新增或修正的行为。对应的提交依据见[整合发布说明](RELEASE-NOTES-v1.0.19.md)。
+
+- **不通知 goal 的中间轮次** — 由 goal 自动发起的中间轮次（`source.kind === "goal"`）不会显示应用内横幅，也不会发送 Web Push。将 goal 标记为 `complete` 的最后一轮，以及人工发送的普通轮次仍会通知（`db2c6b9`）。
+- **standalone 手机的下拉刷新** — 添加到主屏幕后的应用重新支持在页面顶端下拉刷新。仅放开纵向 `overscroll-behavior`，横向的抽屉／边缘手势仍保持抑制（`e7b696c`）。
+- **轮次导轨左右切换** — 在“设置 → Mobile → 显示”中，可将当前设备的轮次导轨设为左／右。设置保存在当前浏览器的 `localStorage` 中，不影响共享配置和 PC 端（`b7d87ae`、`c388c0d`、`43b2307`）。
+- **仅 PWA 静态外壳资源允许匿名访问** — manifest、`sw.js`、图标等静态外壳在尚无会话 Cookie 的冷启动时即可访问；会话内容、`/api` 和更新检查仍要求认证（`259799c`）。
+- **修复更新检查返回 503** — 新版 DSH 运行时不再提供 `connection.requestRejection`，该方法缺失时不再让更新检查失败并返回一个 503；推送注册也做了同样的兼容处理（`f994d9f`、`8669231`）。
+- **统一发布来源** — 插件更新链接与设置页中的链接均指向 `Seduce0068/dsh-mobile-maxxing`（`e33a5bc`、`6aa76ac`）。
+
+详见[详细用法（简体中文）](packages/dsh-mobile-maxxing/docs/USAGE.zh-CN.md)与[详细用法（日语）](packages/dsh-mobile-maxxing/docs/USAGE.ja.md)。
+
 ## 文档
 
 - [详细用法（日语）](packages/dsh-mobile-maxxing/docs/USAGE.ja.md)
 - [详细用法（英语）](packages/dsh-mobile-maxxing/docs/USAGE.en.md)
+- [详细用法（简体中文）](packages/dsh-mobile-maxxing/docs/USAGE.zh-CN.md)
 - [移动端主插件的 README](packages/dsh-mobile-maxxing/README.md)
 - [开发说明](CONTRIBUTING.md)
 - [实现参考来源](CONTRIBUTING.md#実装の参考元)
-- [v1.0.0 发布说明](RELEASE-NOTES-v1.0.0.md)
+- [fork 整合发布说明（v1.0.10–v1.0.19）](RELEASE-NOTES-v1.0.19.md)
+- [v1.0.0 发布说明（上游）](RELEASE-NOTES-v1.0.0.md)
 
 ## 开发
 

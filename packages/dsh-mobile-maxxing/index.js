@@ -146,9 +146,10 @@ export function normalizeConfig(input) {
 		display: DISPLAY_MODES.has(display) ? display : DEFAULTS.display,
 		themeColor: color(src.themeColor, DEFAULTS.themeColor),
 		backgroundColor: color(src.backgroundColor, DEFAULTS.backgroundColor),
-		appleStatusBarStyle: /^(?:default|black|black-translucent)$/.test(String(src.appleStatusBarStyle))
-			? src.appleStatusBarStyle
-			: DEFAULTS.appleStatusBarStyle,
+		appleStatusBarStyle: (() => {
+			const style = text(src.appleStatusBarStyle, DEFAULTS.appleStatusBarStyle, 24);
+			return /^(?:default|black|black-translucent)$/.test(style) ? style : DEFAULTS.appleStatusBarStyle;
+		})(),
 		enableServiceWorker: src.enableServiceWorker !== false,
 		navigationTimeoutMs: Number.isFinite(timeout) ? Math.min(10000, Math.max(300, Math.round(timeout))) : DEFAULTS.navigationTimeoutMs,
 	};

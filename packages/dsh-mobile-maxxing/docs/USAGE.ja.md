@@ -2,7 +2,7 @@
 
 `dsh-mobile-maxxing` の詳しい説明です。**インストールは [README](../README.md#インストール) を見てください。**
 
-English: [USAGE.en.md](USAGE.en.md)
+English: [USAGE.en.md](USAGE.en.md) · 简体中文: [USAGE.zh-CN.md](USAGE.zh-CN.md)
 
 
 ## このパッケージについて
@@ -20,6 +20,55 @@ English: [USAGE.en.md](USAGE.en.md)
 別パッケージにするとその分だけ別モジュールとして登録され、インストール・設定・有効化が
 分散します。中身は互いに独立しているので、1つにまとめても干渉しません。CJK 修正だけは
 PC の描画を書き換えるため、このパッケージには含めず任意の別パッケージにしています。
+
+> この配布物は上流 [`kuraneko1/dsh-mobile-maxxing`](https://github.com/kuraneko1/dsh-mobile-maxxing) の fork です。
+> 配布元・更新チェックの URL は `Seduce0068/dsh-mobile-maxxing` に統一しています。
+
+## fork 固有の挙動（v1.0.10 以降）
+
+### Goal の中間ラウンドの通知抑制
+
+Goal が automatic に進める中間ラウンドは、`user/message` の `source.kind === "goal"` を
+セッションのマーカーとして記録し、対応する `turn/end` のアプリ内バナーと Web Push を
+両方とも抑制します。通常の人間のメッセージが来るとマーカーは消えるため、その後の手動ターンは
+通知されます。Goal の `phase` が `complete` になる最終ラウンドだけが完了通知として届きます
+（根拠: `db2c6b9`、[統合リリースノート](../../../RELEASE-NOTES-v1.0.19.md)）。
+
+### standalone 端末の pull-to-refresh
+
+`navigator.standalone` の phone（`data-dsh-mobile-maxxing="standalone"`）では、上端からの
+引っ張り更新が有効です。縦方向だけ `overscroll-behavior-y: auto` に戻し、横方向の
+`overscroll-behavior: none` はドロワー／エッジジェスチャを守るために維持します。
+`100dvh` グリッドと `overflow: hidden` のレイアウトは変更しません。
+同じ修正で、上流が 900px 未満で隠すターンレールを standalone phone に限って再表示しています
+（根拠: `e7b696c`）。
+
+### ターンレールの左右切替
+
+設定 →「モバイル」→「表示」の「ターンレールの位置」で `left` / `right` を選べます。
+値は `dsh-mobile-maxxing:turn-rail-side` としてこのブラウザの `localStorage` に保存され、
+ルートの `data-rdsh-turn-rail` 属性を通じて CSS のアンカーを切り替えます。既定は `left` で、
+`right` 以外の値はすべて左として扱います。共有設定と PC の表示には影響しません
+（根拠: `b7d87ae` / `c388c0d` / `43b2307`）。
+
+### PWA シェル静的アセットのみ anonymous
+
+PWA の cold launch ではセッション Cookie が無い段階で manifest・`sw.js`・アイコン画像を
+取得する必要があるため、これらの静的アセットのルートだけ `auth: "anonymous"` で登録します。
+会話データ・`/api`・更新確認ルートは認証必須のままです（根拠: `259799c`）。
+
+### 更新チェックの 503 修正（requestRejection 不在）
+
+新しい DSH ランタイムでは `connection.requestRejection` が提供されません。旧実装は
+このメソッドが無い場合に更新確認へ常に 503 を返していたため、メソッドがあるときだけ
+拒否判定を行い、無いときは webServer ルートの Peer 認証に委ねます。Push 登録の
+ガードにも同じ互換処理を適用しています（根拠: `f994d9f` / `8669231`）。
+
+### 配布元の統一
+
+プラグインの自動更新 URL、`RELEASE_URL`、設定画面の「リリース」リンク、バンドル
+インストーラーの既定 baseURL はすべて `Seduce0068/dsh-mobile-maxxing` です
+（根拠: `e33a5bc` / `6aa76ac`、[統合リリースノート](../../../RELEASE-NOTES-v1.0.19.md)）。
 
 ## できること
 

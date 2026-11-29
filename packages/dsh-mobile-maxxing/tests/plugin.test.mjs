@@ -11,7 +11,7 @@ import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { runInNewContext } from "node:vm";
-import { apply, buildManifest, decorateIndex, normalizeConfig, compareReleaseVersions, fetchLatestRelease } from "../index.js";
+import { apply, buildManifest, decorateIndex, normalizeConfig, compareReleaseVersions, fetchLatestRelease, RELEASE_URL } from "../index.js";
 import { buildTurnEndPayload } from "../notify/host.js";
 import { COPY, PROBES, copyFor } from "../lib/copy.js";
 import { MANIFEST_FILE, MODE_ATTRIBUTE, MODE_GLOBAL, earlyModeScript } from "../lib/device-mode.js";
@@ -194,9 +194,8 @@ test("the mobile bootstrap carries the metadata the shell no longer writes", () 
 });
 
 test("manifest copy follows the dictionary for the configured language", () => {
-	// The package-wide default is Japanese again. Until COPY.ja has the key,
-	// copyFor() falls back to English per key; assert the dictionary result so
-	// this stays true when the Japanese pack lands.
+	// The package-wide default is Japanese and COPY.ja now carries every key.
+	// Assert the dictionary result so a missing or blank ja key is caught here.
 	const japanese = buildManifest({});
 	assert.equal(japanese.lang, "ja", "the default language is ja again");
 	assert.equal(japanese.description, copyFor("ja")["manifest.description"]);
@@ -232,20 +231,15 @@ const LEGACY_JA = {
 	"sw.offlineHeading": "オフラインです",
 };
 
-test("the completed ja pack reproduces the legacy Japanese host copy", async (t) => {
-	const missing = [];
-	for (const [key, expected] of Object.entries(LEGACY_JA)) {
-		const actual = COPY.ja[key];
-		if (typeof actual === "string" && actual !== "") {
-			assert.equal(actual, expected, `COPY.ja[${key}] matches the old copy`);
-		} else {
-			missing.push(key);
-		}
-	}
-	if (missing.length > 0) {
-		t.skip(`COPY.ja is not filled yet: ${missing.join(", ")}`);
-		return;
-	}
+test("the completed ja pack reproduces the legacy Japanese host copy", async () => {
+	// COPY.ja is filled key for key; a missing or blank legacy key is a failure,
+	// not a reason to skip. Compare the whole table so the assertion names
+	// every absent key at once.
+	assert.deepEqual(
+		Object.fromEntries(Object.keys(LEGACY_JA).map((key) => [key, COPY.ja[key]])),
+		LEGACY_JA,
+		"COPY.ja must carry the legacy Japanese host copy",
+	);
 	assert.equal(buildManifest({}).description, LEGACY_JA["manifest.description"]);
 	const turn = buildTurnEndPayload("s", { kind: "completed" }, { session: "", lang: "ja" });
 	assert.equal(turn.title, `DSH: ${LEGACY_JA["notify.turn.completed"]}`);
@@ -688,7 +682,10 @@ test("confirmed update installs only the checked release in the active profile",
     const result = await call(routes.get("/dsh-mobile-maxxing/update-plugins"), "POST", undefined, { "x-dsh-release": nextTag });
     assert.equal(result.status, 200);
     assert.deepEqual(JSON.parse(result.text), { ok: true, version: nextTag });
-    assert.deepEqual((await readFile(output, "utf8")).trim().split("\n"), ["plugin", "--profile", "test", "add", `https://github.com/kuraneko1/dsh-mobile-maxxing/releases/download/${nextTag}/dsh-mobile-maxxing.tgz`, "--force"]);
+    // Derive the owner from the plugin's own RELEASE_URL: the fork moved to
+    // Seduce0068, and this keeps the expectation correct if that changes again.
+    const releaseBase = RELEASE_URL.replace(/\/releases$/, "/releases/download");
+    assert.deepEqual((await readFile(output, "utf8")).trim().split("\n"), ["plugin", "--profile", "test", "add", `${releaseBase}/${nextTag}/dsh-mobile-maxxing.tgz`, "--force"]);
     assert.equal((await call(routes.get("/dsh-mobile-maxxing/update-plugins"), "POST", undefined, { "x-dsh-release": nextTag })).status, 409);
   } finally {
     globalThis.fetch = originalFetch;

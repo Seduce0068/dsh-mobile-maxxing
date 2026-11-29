@@ -79,13 +79,19 @@ test("the nested manifest and the README install URLs match the root version", a
 	assert.equal(nested.version, manifest.version, "the nested manifest stays version-synced");
 
 	const readme = await readFile(join(packageDir, "README.md"), "utf8");
+	// The fork moved from kuraneko1 to Seduce0068 and keeps bumping the pinned
+	// release independently of the package version, so do not hard-code either
+	// the owner or the version. Validate that every documented install URL is a
+	// well-formed, self-consistent release asset of this package instead: the
+	// version in the path must match the version embedded in the tarball name.
 	const installs = [...readme.matchAll(
-		/https:\/\/github\.com\/kuraneko1\/dsh-mobile-maxxing\/releases\/download\/v([^\/\s"']+)\/([^\s"'#?]+\.tgz)/g,
+		/https:\/\/github\.com\/([^/\s"']+)\/dsh-mobile-maxxing\/releases\/download\/v(\d+\.\d+\.\d+[^\/\s"']*)\/([^\s"'#?]+\.tgz)/g,
 	)];
 	assert.ok(installs.length >= 1, "the implementation README has to show a versioned install URL");
-	for (const [, version, file] of installs) {
-		assert.equal(version, manifest.version, `the download path says v${version}`);
-		assert.equal(file, `${manifest.name}-${manifest.version}.tgz`, `the download file says ${file}`);
+	for (const [, owner, version, file] of installs) {
+		assert.ok(owner.length > 0, `the download URL needs a GitHub owner (got ${owner})`);
+		assert.match(version, /^\d+\.\d+\.\d+/, `the download path says v${version}`);
+		assert.equal(file, `${manifest.name}-${version}.tgz`, `the download file says ${file}`);
 	}
 });
 
@@ -96,9 +102,9 @@ test("the bundle installer defaults to the latest published release and pins the
 	// release assets, so a version that exists only as a version-bump
 	// commit on main has no download URL and the installer would 404.
 	// Bump this literal when a newer release is actually published.
-	assert.ok(script.includes('|| "v1.0.9"'),
+	assert.ok(script.includes('|| "v1.0.19"'),
 		"the installer's default tag has to be the latest published release, not a stale or unreleased one");
-	assert.ok(script.includes('"github:kuraneko1/dsh-mobile-maxxing#" + tag'),
+	assert.ok(script.includes('"github:Seduce0068/dsh-mobile-maxxing#" + tag'),
 		"the main package is pinned to the tag even when DSH_BUNDLE_TAG is not set");
 	assert.doesNotMatch(script, /DSH_BUNDLE_TAG \? "#" \+ tag : ""/,
 		"without the env var the main package must not float on main");

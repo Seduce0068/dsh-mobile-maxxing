@@ -764,6 +764,20 @@ export const COPY = {
  * language-independent — adding a language does not touch `client.js`.
  */
 export const PROBES = {
+	/**
+	 * Upstream labels this plugin matches to find controls.
+	 *
+	 * Every vocabulary below that matches a rendered aria-label carries the
+	 * eight languages the shell ships (en/ja/zh/es/fr/de/ru/pt), read from the
+	 * installed `dsh-client-ui-*` locale dictionaries. The remaining vocabularies
+	 * (turn/cache/context chips, activity counters, session-name fragments and
+	 * the committed ja hide list) are deliberately en/ja/zh-only: those labels
+	 * are either composed at runtime from a number and a noun, or they are
+	 * fragments of text this plugin has no translated source for. Adding a
+	 * guessed word there would match unrelated sentences and click the wrong
+	 * control, so they stay narrow until a reviewed translation exists.
+	 */
+
 	/** The account/menu button that opens Settings. */
 	// The account trigger is upstream's own control: 0.2.2 translates it into
 	// every shipped language, so a probe that only knows en/ja made the drawer's
@@ -789,12 +803,17 @@ export const PROBES = {
 	navPlugins: ["Plugins", "插件", "プラグイン", "Complementos", "Plug-ins", "Erweiterungen", "Расширения"],
 	navAutomation: ["Automation tasks", "自动化任务", "自動化タスク", "Tareas de automatización", "Tâches d'automatisation", "Automatisierungsaufgaben", "Задачи автоматизации", "Tarefas de automação"],
 	/** The Automation-tasks detail's close control: the only way back to the list
-	 *  once upstream hides the list on a phone. */
-	closeTaskDetail: ["Close details", "关闭详情", "詳細を閉じる"],
-	/** A session row's own "..." trigger. */
-	actions: ["actions", "操作"],
-	/** A button that stops the running turn (must not mark a phone send). */
-	stop: ["stop", "停止"],
+	 *  once upstream hides the list on a phone. Exact aria-label match, so the
+	 *  list carries the committed upstream wording for each locale. */
+	closeTaskDetail: ["Close details", "关闭详情", "詳細を閉じる", "Cerrar detalles", "Fermer les détails", "Details schließen", "Закрыть детали", "Fechar detalhes"],
+	/** A session row's own "..." trigger. Matched as a case-insensitive fragment,
+	 *  so one distinctive word per locale is enough (forge's diff.moreActions /
+	 *  change.actions labels). */
+	actions: ["actions", "操作", "acciones", "ações", "aktionen", "действия"],
+	/** A button that stops the running turn (must not mark a phone send).
+	 *  Fragment match against conversation's `input.stop`; one leading verb per
+	 *  locale keeps the phone send button distinct. */
+	stop: ["stop", "停止", "Detener", "Arrêter", "stoppen", "Остановить", "Parar"],
 	/** The activity chip: "3 turns" / "3 steps". */
 	turns: ["turns", "turn", "steps", "step", "ターン", "ステップ"],
 	/** The usage chip: "Cache hit 40%" / "キャッシュヒット 40%". */
@@ -822,12 +841,16 @@ export const PROBES = {
 	newSession: ["new session", "新建会话", "中新建会话", "新しいセッション", "新規セッション"],
 	/** Labels of a session that has no name yet. */
 	untitled: ["new session", "new chat", "untitled", "新しいセッション", "新しいチャット", "無題", "未命名", "新会话"],
-	/** The right panel's "make this pane fullscreen" control. */
-	fullscreen: ["Enter fullscreen", "Fullscreen", "全屏", "全画面表示"],
-	/** The same panel's "leave fullscreen" control, which a phone hides. */
-	fullscreenExit: ["Exit fullscreen", "全画面表示を終了"],
-	/** The dock's pane-split control, which a phone hides at every width. */
-	split: ["Split", "分割"],
+	/** The right panel's "make this pane fullscreen" control. Exact aria-label
+	 *  match (sidebarRight:chrome.toFullscreen); the legacy "Enter fullscreen"
+	 *  and ja "全画面表示" spellings stay for older shells. */
+	fullscreen: ["Enter fullscreen", "Fullscreen", "全屏", "全画面表示", "全画面", "Pantalla completa", "Plein écran", "Vollbild", "Полноэкранный режим", "Tela cheia"],
+	/** The same panel's "leave fullscreen" control, which a phone hides. Exact
+	 *  aria-label match (sidebarRight:chrome.exitFullscreen). */
+	fullscreenExit: ["Exit fullscreen", "全画面表示を終了", "退出全屏", "全画面を終了", "Salir de pantalla completa", "Quitter le plein écran", "Beenden Sie den Vollbildmodus", "Выйти из полноэкранного режима", "Sair da tela cheia"],
+	/** The dock's pane-split control, which a phone hides at every width. Exact
+	 *  aria-label match (sidebarRight:dock.splitPane). */
+	split: ["Split", "分割", "分栏", "dividir", "Diviser", "Geteilt", "Сплит", "Dividir"],
 	/** The composer's model trigger. The label carries the current model and
 	 *  effort, so only its opening words are stable ("モデルを選択（現在 …）"). */
 	modelTrigger: ["Select model", "选择模型", "モデルを選択"],
@@ -847,10 +870,11 @@ export const PROBES = {
 	/** The right panel's dock "add tab" control (#132). A dock action needs a
 	 *  mounted session surface, so the phone answers the tap itself. */
 	newRightTab: ["New tab", "新标签页", "新しいタブ"],
-	/** Action buttons inside each queued-message row. */
-	queueEdit: ["Edit queued message", "キューのメッセージを編集"],
-	queueSteer: ["Steer queued message", "キューのメッセージを操作指示として送信"],
-	queueRemove: ["Remove queued message", "キューのメッセージを削除"],
+	/** Action buttons inside each queued-message row. Prefix match against the
+	 *  conversation pack's `queue.edit` / `queue.steer` / `queue.remove`. */
+	queueEdit: ["Edit queued message", "キューのメッセージを編集", "编辑排队消息", "Editar mensaje en cola", "Modifier le message en file d'attente", "Bearbeiten Sie die Nachricht in der Warteschlange", "Изменить сообщение в очереди", "Editar mensagem na fila"],
+	queueSteer: ["Steer queued message", "キューのメッセージを操作指示として送信", "插话发送", "Redirigir mensaje en cola", "Guider avec le message en attente", "Mit vorgemerkter Nachricht lenken", "Направить сообщение из очереди", "Orientar com mensagem da fila"],
+	queueRemove: ["Remove queued message", "キューのメッセージを削除", "删除排队消息", "Eliminar mensaje en cola", "Supprimer le message en file d'attente", "Entfernen Sie die Nachricht in der Warteschlange", "Удалить сообщение из очереди", "Remover mensagem na fila"],
 };
 
 /** Keys the service worker needs, picked out of {@link COPY}. */
@@ -887,9 +911,12 @@ export function copyFor(lang, table = COPY) {
  * The subset the service worker renders, for `__RDSH_PWA_CONFIG__`.
  *
  * @param {string} [lang] - a language id.
+ * @param {object} [table] - dictionary to read; defaults to {@link COPY}. The
+ *   synchronous copy reader passes a reloaded snapshot so host, client and
+ *   service worker descriptions come from the same bytes.
  * @returns {Record<string, string>} offline/push copy.
  */
-export function serviceWorkerCopy(lang) {
-	const strings = copyFor(lang);
+export function serviceWorkerCopy(lang, table = COPY) {
+	const strings = copyFor(lang, table);
 	return Object.fromEntries(SW_KEYS.map((key) => [key, strings[key]]));
 }
