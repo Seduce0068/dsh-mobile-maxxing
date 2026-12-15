@@ -5,6 +5,8 @@ PWA、モバイルレイアウト、通知、Markdown 表、日本語 UI を、�
 
 **[最新リリース v1.0.9](https://github.com/kuraneko1/dsh-mobile-maxxing/releases/tag/v1.0.9)** · **[リリースノート](RELEASE-NOTES-v1.0.9.md)** · **[English](README.en.md)** · **[简体中文](README.zh-CN.md)**
 
+> **この fork について**: この fork の `main` は上流（kuraneko1/dsh-mobile-maxxing）と同一ツリーのミラーです。fork 独自の変更はタグ `v1.0.10` 以降と Releases にのみ存在し、`main` には含まれません。導入する場合は上流の最新リリースを参照してください。
+
 - モバイル本体は素の DSH にそのまま導入でき、通知用の外部ライブラリも不要です。
 - 画面幅ではなく端末を判定するため、狭い PC ウィンドウやタッチ対応 Windows PC をモバイル扱いしません。
 - PC ではモバイル用の UI・表スタイルを構築せず、標準の DSH を保ちます。
