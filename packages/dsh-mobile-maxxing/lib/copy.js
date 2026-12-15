@@ -217,6 +217,19 @@ export const COPY = {
 		"mux.message.testSent": "Test notification sent (via push).",
 		"mux.message.disabled": "Notifications turned off.",
 		"mux.note.blocked": "Notifications are blocked. Set Notifications to Allow in this site's browser settings.",
+		"mux.summary.title": "Summary model",
+		"mux.summary.desc": "Summarize the finished turn's work with this model before sending a push notification.",
+		"mux.summary.label": "Model",
+		"mux.summary.off": "Off (do not summarize)",
+		"mux.summary.loading": "Loading models…",
+		"mux.summary.saving": "Saving…",
+		"mux.summary.saved": "Summary model saved.",
+		"mux.summary.savedOff": "Push notification summary turned off.",
+		"mux.summary.saveFailed": "Could not save summary model ({error})",
+		"mux.summary.loadFailed": "Could not load available models.",
+		"mux.summary.unavailable": "Model list is unavailable on this host.",
+		"mux.summary.empty": "No models are available. Configure a provider in Models settings first.",
+		"mux.summary.missingModel": "Saved (unavailable): {provider} / {model}",
 		"mux.sound.title": "Notification sound",
 		"mux.sound.desc": "Plays while the app is open. The browser synthesises the sound, so no audio files are needed.",
 		"mux.sound.preview": "Preview",
@@ -579,6 +592,19 @@ export const COPY = {
 		"mux.message.testSent": "テスト通知を送りました（プッシュ経由）。",
 		"mux.message.disabled": "通知を解除しました。",
 		"mux.note.blocked": "通知がブロックされています。ブラウザのサイト設定 → 通知 を「許可」に変更してください。",
+		"mux.summary.title": "通知の要約モデル",
+		"mux.summary.desc": "選択したモデルで作業内容を要約してからプッシュ通知を送ります。",
+		"mux.summary.label": "モデル",
+		"mux.summary.off": "オフ（要約しない）",
+		"mux.summary.loading": "モデルを読み込み中…",
+		"mux.summary.saving": "保存しています…",
+		"mux.summary.saved": "要約モデルを保存しました。",
+		"mux.summary.savedOff": "通知の要約をオフにしました。",
+		"mux.summary.saveFailed": "要約モデルを保存できませんでした（{error}）",
+		"mux.summary.loadFailed": "利用可能なモデルを読み込めませんでした。",
+		"mux.summary.unavailable": "このホストではモデル一覧を取得できません。",
+		"mux.summary.empty": "利用できるモデルがありません。先にモデル設定でプロバイダーを設定してください。",
+		"mux.summary.missingModel": "設定済み（現在利用不可）: {provider} / {model}",
 		"mux.sound.title": "通知音",
 		"mux.sound.desc": "アプリを開いているときに鳴ります。音はブラウザが合成するので、音声ファイルは不要です。",
 		"mux.sound.preview": "試聴",
@@ -763,6 +789,7 @@ export const PROBES = {
 		"その他の操作",
 		"フィードバック",
 		"サインイン",
+		"ログイン",
 		"キーボードショートカット",
 		"コーディングビューを表示",
 		"組み込みプラグイン",
@@ -770,7 +797,7 @@ export const PROBES = {
 	/** Sidebar rows folded into the landscape More menu. */
 	// Every language the shell ships, so the injected Settings row lands after
 	// the same row everywhere (#145): a missing anchor pushed it to the end.
-	navPlugins: ["Plugins", "插件", "プラグイン", "Complementos", "Plug-ins", "Erweiterungen", "Расширения"],
+	navPlugins: ["Plugins", "插件", "プラグイン", "Complementos", "Plug-ins", "Erweiterungen", "Расширения", "Плагины"],
 	navAutomation: ["Automation tasks", "自动化任务", "自動化タスク", "Tareas de automatización", "Tâches d'automatisation", "Automatisierungsaufgaben", "Задачи автоматизации", "Tarefas de automação"],
 	/** The Automation-tasks detail's close control: the only way back to the list
 	 *  once upstream hides the list on a phone. */
@@ -786,7 +813,9 @@ export const PROBES = {
 	/** The context chip: "40% context". */
 	context: ["context", "コンテキスト"],
 	/** A running activity chip: "3 background jobs running" / "3 subagents running".
-	 *  The ja wording puts the counter before the noun ("3 件の…が実行中"). */
+	 *  dsh-locale-ja puts the counter before the noun ("3 件の…が実行中"), while
+	 *  DSH 0.2.2+ renders "実行中のサブエージェント{count}件" (covered by
+	 *  activityChipCountLast + activityChipCounter). */
 	activityRunning: ["running", "运行中", "正在运行", "実行中"],
 	/** Count-first count chips: en, zh and the ja running/job forms attach the
 	 *  counter to the number ("3件のバックグラウンドジョブ"). */
@@ -805,11 +834,11 @@ export const PROBES = {
 	 *  dsh-locale-ja says "新しいセッションを作成". */
 	newSession: ["new session", "新建会话", "中新建会话", "新しいセッション", "新規セッション"],
 	/** Labels of a session that has no name yet. */
-	untitled: ["new session", "new chat", "untitled", "新しいセッション", "新しいチャット", "無題", "未命名", "新会话"],
+	untitled: ["new session", "new chat", "untitled", "新しいセッション", "新規セッション", "新しいチャット", "無題", "未命名", "新会话"],
 	/** The right panel's "make this pane fullscreen" control. */
-	fullscreen: ["Enter fullscreen", "Fullscreen", "全屏", "全画面表示"],
+	fullscreen: ["Enter fullscreen", "Fullscreen", "全屏", "全画面表示", "全画面"],
 	/** The same panel's "leave fullscreen" control, which a phone hides. */
-	fullscreenExit: ["Exit fullscreen", "全画面表示を終了"],
+	fullscreenExit: ["Exit fullscreen", "全画面表示を終了", "全画面を終了"],
 	/** The dock's pane-split control, which a phone hides at every width. */
 	split: ["Split", "分割"],
 	/** The composer's model trigger. The label carries the current model and
@@ -821,7 +850,7 @@ export const PROBES = {
 	 *  session name ("{name} のセッション操作"). */
 	sessionActions: ["Session actions", "的操作", "のセッション操作"],
 	/** The edit summary card's headline, with {count} as the file count. */
-	editedFiles: ["Edited {count} files", "已编辑 {count} 个文件", "{count} ファイルを編集しました"],
+	editedFiles: ["Edited {count} files", "已编辑 {count} 个文件", "{count} ファイルを編集しました", "{count}ファイルを編集しました"],
 	/** The left drawer's toggle, in both states. */
 	sidebarOpen: ["Open sidebar", "打开侧边栏", "サイドバーを開く"],
 	sidebarCollapse: ["Collapse sidebar", "收起侧边栏", "サイドバーを折りたたむ"],
@@ -832,9 +861,9 @@ export const PROBES = {
 	 *  mounted session surface, so the phone answers the tap itself. */
 	newRightTab: ["New tab", "新标签页", "新しいタブ"],
 	/** Action buttons inside each queued-message row. */
-	queueEdit: ["Edit queued message", "キューのメッセージを編集"],
-	queueSteer: ["Steer queued message", "キューのメッセージを操作指示として送信"],
-	queueRemove: ["Remove queued message", "キューのメッセージを削除"],
+	queueEdit: ["Edit queued message", "キューのメッセージを編集", "キュー済みメッセージを編集"],
+	queueSteer: ["Steer queued message", "キューのメッセージを操作指示として送信", "キュー内のメッセージを実行中の指示に追加"],
+	queueRemove: ["Remove queued message", "キューのメッセージを削除", "キュー済みメッセージを削除"],
 };
 
 /** Keys the service worker needs, picked out of {@link COPY}. */

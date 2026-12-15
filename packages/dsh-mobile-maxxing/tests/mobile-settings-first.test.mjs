@@ -30,9 +30,10 @@ function fixture(label, active = label, mobileMode = true, closeLabel = "閉じ�
   const action = button("Close", false);
   const contentButton = button("Close");
   const header = { children: [{ tagName: "DIV", children: [action] }, close] };
-  const modal = { headers: [header],
+  const modal = { headers: [header], directHeaders: [],
     querySelectorAll(selector) {
       if (selector === ":scope > nav + div > div:first-child") return this.headers;
+      if (selector === ":scope > nav + div") return this.directHeaders;
       if (selector === "nav button") return tabs;
       if (selector === "[data-rdsh-settings-close]") return [close, action, contentButton, ...tabs].filter((item) => item.hasAttribute("data-rdsh-settings-close"));
       throw new Error(`Unexpected selector: ${selector}`);
@@ -101,4 +102,43 @@ test("does not touch desktop tabs", () => {
 
 test("Mobile sorts before the stock General order of zero", () => {
   assert.match(source, /id: "mobile-ux",\s+order: -1,/);
+});
+
+test("0.2.2+ flat grid SettingsRoot header tags the direct close button", () => {
+  const f = fixture("General", "Models");
+  const actionsDiv = { tagName: "DIV", children: [f.action] };
+  const directHeader = { children: [actionsDiv, f.close] };
+  f.modal.headers = [actionsDiv];
+  f.modal.directHeaders = [directHeader];
+  f.run();
+  assert(f.close.hasAttribute("data-rdsh-settings-close"));
+  assert(!f.action.hasAttribute("data-rdsh-settings-close"));
+  assert(!f.contentButton.hasAttribute("data-rdsh-settings-close"));
+});
+
+test("0.2.2+ settings.action button with svg+span does not steal data-rdsh-settings-close", () => {
+  const f = fixture("General", "Models");
+  const actionButton = f.action;
+  actionButton.querySelector = () => ({});
+  const actionsDiv = { tagName: "DIV", children: [actionButton] };
+  const directHeader = { children: [actionsDiv, f.close] };
+  f.modal.headers = [actionsDiv];
+  f.modal.directHeaders = [directHeader];
+  f.run();
+  assert(f.close.hasAttribute("data-rdsh-settings-close"));
+  assert(!actionButton.hasAttribute("data-rdsh-settings-close"));
+});
+
+test("CSS_SETTINGS stacks 0.2.2+ 4-child grid SettingsRoot and collapses its header", () => {
+  const cssSettings = source.match(/const CSS_SETTINGS = `([\s\S]*?)`;\n/)[1];
+  assert.match(cssSettings, /\[data-shortcut-modal="settings"\]:has\(> nav \+ div \+ div\) \{[^}]*display:\s*grid !important;/);
+  assert.match(cssSettings, /\[data-shortcut-modal="settings"\]:has\(> nav \+ div \+ div\) > nav \+ div \{/);
+  assert.match(cssSettings, /\[data-shortcut-modal="settings"\] > nav \+ div \+ div \{ padding: 0 12px 16px; \}/);
+});
+
+test("opening Settings closes upstream AppFrame drawer so main app does not stay inert", () => {
+  const maybeOpen = source.match(/    function maybeOpenSettings\(\) \{[\s\S]*?\n    \}/)[0];
+  assert.match(maybeOpen, /if \(phone\(\)\) closeDrawer\(\);/);
+  const decorateFastFn = source.match(/    function decorateFast\(\) \{[\s\S]*?\n    \}/)[0];
+  assert.match(decorateFastFn, /fullscreenSurfaceShown\(\)\) \{\s*closeDrawer\(\);/);
 });

@@ -27,7 +27,7 @@ const DEFAULT_SNAPSHOT_DIR = path.join(REPO_ROOT, 'packages', 'dsh-locale-ja', '
 const SNAPSHOT_SCHEMA = 1;
 const SNAPSHOT_LOCALE = 'en';
 const REQUIRED_LOCALES = ['en', 'zh'];
-const PLACEHOLDER_PATTERN = /\{([A-Za-z][A-Za-z0-9_.-]*)\}/gu;
+const PLACEHOLDER_PATTERN = /\{([A-Za-z0-9_][A-Za-z0-9_.-]*)\}/gu;
 
 /** @typedef {{ ok: true, value: unknown } | { ok: false, reason: string }} EvalResult */
 
@@ -229,13 +229,13 @@ function isProperty(property) {
 	return property.type === 'Property' && property.kind === 'init' && property.method !== true;
 }
 
-function evalPropertyKey(property, scope) {
+function evalPropertyKey(property, scope, seen = new Set()) {
 	if (!property.computed) {
 		if (property.key.type === 'Identifier') return { ok: true, value: property.key.name };
 		if (property.key.type === 'Literal') return { ok: true, value: String(property.key.value) };
 		return { ok: false, reason: 'unsupported static property key ' + property.key.type };
 	}
-	return evalString(property.key, scope);
+	return evalString(property.key, scope, seen);
 }
 
 function isObjectFreeze(call) {
@@ -243,6 +243,135 @@ function isObjectFreeze(call) {
 	return callee.type === 'MemberExpression' && !callee.computed
 		&& callee.object.type === 'Identifier' && callee.object.name === 'Object'
 		&& (callee.property.type === 'Identifier' && ['freeze', 'seal'].includes(callee.property.name));
+}
+
+function evalMemberKey(node, scope, seen) {
+	if (!node.computed) {
+		if (node.property.type === 'Identifier') return { ok: true, value: node.property.name };
+		if (node.property.type === 'Literal') return { ok: true, value: String(node.property.value) };
+		return { ok: false, reason: 'unsupported member property ' + node.property.type };
+	}
+	const key = evalPrimitive(node.property, scope, seen);
+	if (!key.ok) return key;
+	return { ok: true, value: String(key.value) };
+}
+
+function evalStaticProperty(node, keyName, scope, seen = new Set()) {
+	if (node === null || node === undefined) return { ok: false, reason: 'missing expression' };
+	if (node.type === 'ParenthesizedExpression') return evalStaticProperty(node.expression, keyName, scope, seen);
+	if (node.type === 'Identifier') {
+		const binding = scope.resolve(node.name);
+		if (binding === null) return { ok: false, reason: 'unknown binding "' + node.name + '"' };
+		if (binding.kind === 'param') return { ok: false, reason: 'runtime-only binding "' + node.name + '"' };
+		if (binding.kind === 'function' || binding.kind === 'class') return { ok: false, reason: '"' + node.name + '" is not a value expression' };
+		if (binding.init === null) return { ok: false, reason: '"' + node.name + '" has no static initializer' };
+		if (seen.has(binding)) return { ok: false, reason: 'cyclic value through "' + node.name + '"' };
+		seen.add(binding);
+		const result = evalStaticProperty(binding.init, keyName, binding.scope, seen);
+		seen.delete(binding);
+		return result;
+	}
+	if (node.type === 'CallExpression' && isObjectFreeze(node) && node.arguments.length === 1) {
+		return evalStaticProperty(node.arguments[0], keyName, scope, seen);
+	}
+	if (node.type === 'ObjectExpression') {
+		for (let index = node.properties.length - 1; index >= 0; index -= 1) {
+			const property = node.properties[index];
+			if (property.type === 'SpreadElement') {
+				const spread = evalStaticProperty(property.argument, keyName, scope, seen);
+				if (spread.ok) return spread;
+				if (spread.reason && spread.reason.startsWith('cyclic ')) return spread;
+				continue;
+			}
+			if (!isProperty(property)) continue;
+			const key = evalPropertyKey(property, scope, seen);
+			if (!key.ok) return key;
+			if (key.value === keyName) return evalStaticContainer(property.value, scope, seen);
+		}
+		return { ok: false, reason: 'missing static property "' + keyName + '"' };
+	}
+	if (node.type === 'ArrayExpression' && /^(?:0|[1-9]\d*)$/u.test(keyName)) {
+		const idx = Number(keyName);
+		if (idx < node.elements.length && node.elements[idx] !== null && node.elements[idx].type !== 'SpreadElement') {
+			return evalStaticContainer(node.elements[idx], scope, seen);
+		}
+	}
+	return { ok: false, reason: 'fallback' };
+}
+
+function evalStaticContainer(node, scope, seen = new Set()) {
+	if (node === null || node === undefined) return { ok: false, reason: 'missing expression' };
+	if (node.type === 'ParenthesizedExpression') return evalStaticContainer(node.expression, scope, seen);
+	if (node.type === 'Identifier') {
+		const binding = scope.resolve(node.name);
+		if (binding === null) return { ok: false, reason: 'unknown binding "' + node.name + '"' };
+		if (binding.kind === 'param') return { ok: false, reason: 'runtime-only binding "' + node.name + '"' };
+		if (binding.kind === 'function' || binding.kind === 'class') return { ok: false, reason: '"' + node.name + '" is not a value expression' };
+		if (binding.init === null) return { ok: false, reason: '"' + node.name + '" has no static initializer' };
+		if (seen.has(binding)) return { ok: false, reason: 'cyclic value through "' + node.name + '"' };
+		seen.add(binding);
+		const result = evalStaticContainer(binding.init, binding.scope, seen);
+		seen.delete(binding);
+		return result;
+	}
+	if (node.type === 'CallExpression' && isObjectFreeze(node) && node.arguments.length === 1) {
+		return evalStaticContainer(node.arguments[0], scope, seen);
+	}
+	if (node.type === 'MemberExpression') {
+		const key = evalMemberKey(node, scope, seen);
+		if (!key.ok) return key;
+		const lazy = evalStaticProperty(node.object, key.value, scope, seen);
+		if (lazy.ok) return lazy;
+		if (lazy.reason !== 'fallback' && !lazy.reason.startsWith('missing static property')) return lazy;
+		const container = evalStaticContainer(node.object, scope, seen);
+		if (!container.ok) return container;
+		if (container.value === null || typeof container.value !== 'object') {
+			return { ok: false, reason: 'member access on non-object' };
+		}
+		if (!Object.hasOwn(container.value, key.value)) {
+			return { ok: false, reason: 'missing static property "' + key.value + '"' };
+		}
+		return { ok: true, value: container.value[key.value] };
+	}
+	if (node.type === 'ObjectExpression') {
+		const entries = Object.create(null);
+		for (const property of node.properties) {
+			if (property.type === 'SpreadElement') {
+				const spread = evalStaticContainer(property.argument, scope, seen);
+				if (!spread.ok) return spread;
+				if (spread.value === null || typeof spread.value !== 'object' || Array.isArray(spread.value)) {
+					return { ok: false, reason: 'spread of non-object' };
+				}
+				for (const [key, value] of Object.entries(spread.value)) entries[key] = value;
+				continue;
+			}
+			if (!isProperty(property)) return { ok: false, reason: 'unsupported object property ' + property.type };
+			const key = evalPropertyKey(property, scope, seen);
+			if (!key.ok) return key;
+			const value = evalStaticContainer(property.value, scope, seen);
+			if (!value.ok) return value;
+			entries[key.value] = value.value;
+		}
+		return { ok: true, value: entries };
+	}
+	if (node.type === 'ArrayExpression') {
+		const items = [];
+		for (const element of node.elements) {
+			if (element === null) return { ok: false, reason: 'array hole' };
+			if (element.type === 'SpreadElement') {
+				const spread = evalStaticContainer(element.argument, scope, seen);
+				if (!spread.ok) return spread;
+				if (!Array.isArray(spread.value)) return { ok: false, reason: 'spread of non-array' };
+				items.push(...spread.value);
+				continue;
+			}
+			const value = evalStaticContainer(element, scope, seen);
+			if (!value.ok) return value;
+			items.push(value.value);
+		}
+		return { ok: true, value: items };
+	}
+	return evalPrimitive(node, scope, seen);
 }
 
 /**
@@ -269,6 +398,12 @@ function evalPrimitive(node, scope, seen = new Set()) {
 			const result = evalPrimitive(binding.init, binding.scope, seen);
 			seen.delete(binding);
 			return result;
+		}
+		case 'MemberExpression': {
+			const result = evalStaticContainer(node, scope, seen);
+			if (!result.ok) return result;
+			if (result.value === null || ['string', 'number', 'boolean'].includes(typeof result.value)) return result;
+			return { ok: false, reason: 'unsupported member value ' + typeof result.value };
 		}
 		case 'TemplateLiteral': {
 			let result = '';
@@ -385,6 +520,19 @@ function evalDictionary(node, scope, seen = new Set()) {
 	if (node.type === 'CallExpression' && isObjectFreeze(node) && node.arguments.length === 1) {
 		return evalDictionary(node.arguments[0], scope, seen);
 	}
+	if (node.type === 'MemberExpression') {
+		const resolved = evalStaticContainer(node, scope, seen);
+		if (!resolved.ok) return resolved;
+		if (resolved.value === null || typeof resolved.value !== 'object' || Array.isArray(resolved.value)) {
+			return { ok: false, reason: 'unsupported dictionary expression ' + typeof resolved.value };
+		}
+		const entries = {};
+		for (const [key, value] of Object.entries(resolved.value)) {
+			if (typeof value !== 'string') return { ok: false, reason: 'key "' + key + '": expected a string, found ' + (value === null ? 'null' : typeof value) };
+			entries[key] = value;
+		}
+		return { ok: true, value: entries };
+	}
 	if (node.type !== 'ObjectExpression') return { ok: false, reason: 'unsupported dictionary expression ' + node.type };
 	const entries = new Map();
 	for (const property of node.properties) {
@@ -395,7 +543,7 @@ function evalDictionary(node, scope, seen = new Set()) {
 			continue;
 		}
 		if (!isProperty(property)) return { ok: false, reason: 'unsupported dictionary property ' + property.type };
-		const key = evalPropertyKey(property, scope);
+		const key = evalPropertyKey(property, scope, seen);
 		if (!key.ok) return { ok: false, reason: 'key: ' + key.reason };
 		const value = evalString(property.value, scope, seen);
 		if (!value.ok) return { ok: false, reason: 'key "' + key.value + '": ' + value.reason };
@@ -427,6 +575,26 @@ function evalLocaleBundle(node, scope, seen = new Set()) {
 	if (node.type === 'CallExpression' && isObjectFreeze(node) && node.arguments.length === 1) {
 		return evalLocaleBundle(node.arguments[0], scope, seen);
 	}
+	if (node.type === 'MemberExpression') {
+		const resolved = evalStaticContainer(node, scope, seen);
+		if (!resolved.ok) return resolved;
+		if (resolved.value === null || typeof resolved.value !== 'object' || Array.isArray(resolved.value)) {
+			return { ok: false, reason: 'unsupported locale bundle ' + typeof resolved.value };
+		}
+		const locales = {};
+		for (const [locale, dictionary] of Object.entries(resolved.value)) {
+			if (dictionary === null || typeof dictionary !== 'object' || Array.isArray(dictionary)) {
+				return { ok: false, reason: 'locale "' + locale + '": unsupported dictionary expression ' + typeof dictionary };
+			}
+			const entries = {};
+			for (const [key, value] of Object.entries(dictionary)) {
+				if (typeof value !== 'string') return { ok: false, reason: 'locale "' + locale + '": key "' + key + '": expected a string' };
+				entries[key] = value;
+			}
+			locales[locale] = entries;
+		}
+		return { ok: true, value: locales };
+	}
 	if (node.type !== 'ObjectExpression') return { ok: false, reason: 'unsupported locale bundle ' + node.type };
 	const locales = new Map();
 	for (const property of node.properties) {
@@ -437,7 +605,7 @@ function evalLocaleBundle(node, scope, seen = new Set()) {
 			continue;
 		}
 		if (!isProperty(property)) return { ok: false, reason: 'unsupported locale bundle property ' + property.type };
-		const locale = evalPropertyKey(property, scope);
+		const locale = evalPropertyKey(property, scope, seen);
 		if (!locale.ok) return { ok: false, reason: 'locale key: ' + locale.reason };
 		const dictionary = evalDictionary(property.value, scope, seen);
 		if (!dictionary.ok) return { ok: false, reason: 'locale "' + locale.value + '": ' + dictionary.reason };
