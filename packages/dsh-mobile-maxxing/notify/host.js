@@ -24,7 +24,7 @@ import {
 	randomBytes,
 	sign,
 } from "node:crypto";
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { isIP } from "node:net";
 import { homedir } from "node:os";
 import { dirname, join } from "node:path";
@@ -68,8 +68,17 @@ export function fromBase64Url(text) {
 function writeJsonAtomically(file, value) {
 	mkdirSync(dirname(file), { recursive: true });
 	const temporary = `${file}.${process.pid}.tmp`;
-	writeFileSync(temporary, `${JSON.stringify(value, null, "\t")}\n`, { mode: 0o600 });
-	renameSync(temporary, file);
+	try {
+		writeFileSync(temporary, `${JSON.stringify(value, null, "\t")}\n`, { mode: 0o600 });
+		renameSync(temporary, file);
+	} catch (error) {
+		try {
+			rmSync(temporary, { force: true });
+		} catch {
+			/* ignore cleanup failure */
+		}
+		throw error;
+	}
 }
 
 /** Read JSON, or the fallback when the file is absent or unreadable. */
@@ -786,26 +795,40 @@ export function isRootSession(session) {
 function readBody(req, limit = 64 * 1024) {
 	return new Promise((resolve, reject) => {
 		let size = 0;
+		let settled = false;
 		const chunks = [];
 		req.on("data", (chunk) => {
+			if (settled) return;
 			size += chunk.length;
 			if (size > limit) {
+				settled = true;
+				chunks.length = 0;
 				reject(new Error("body too large"));
 				req.destroy();
 				return;
 			}
 			chunks.push(chunk);
 		});
-		req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
-		req.on("error", reject);
+		req.on("end", () => {
+			if (settled) return;
+			settled = true;
+			resolve(Buffer.concat(chunks).toString("utf8"));
+		});
+		req.on("error", (error) => {
+			if (settled) return;
+			settled = true;
+			reject(error);
+		});
 	});
 }
 
-/** Parse a JSON body, tolerating an empty one. */
+/** Parse a JSON object body, tolerating an empty or non-object payload. */
 async function readJsonBody(req) {
 	try {
 		const text = await readBody(req);
-		return text === "" ? {} : JSON.parse(text);
+		if (text === "") return {};
+		const parsed = JSON.parse(text);
+		return parsed !== null && typeof parsed === "object" && !Array.isArray(parsed) ? parsed : {};
 	} catch {
 		return {};
 	}
@@ -938,7 +961,8 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 		summaryStore.bindProfile(profile.name);
 		summaryEnabled = summaryStore.read().mode === "model";
 		originFile = join(stateDirectory(), `push-origins-${profile.name}.json`);
-		const saved = readJson(originFile, {});
+		const rawSaved = readJson(originFile, {});
+		const saved = rawSaved !== null && typeof rawSaved === "object" && !Array.isArray(rawSaved) ? rawSaved : {};
 		const subscriptions = store.subscriptions();
 		if (Array.isArray(saved.origins)) {
 			for (const value of saved.origins.slice(0, MAX_OWN_ORIGINS)) {
