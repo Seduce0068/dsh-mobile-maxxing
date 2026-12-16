@@ -470,7 +470,10 @@ self.addEventListener("notificationclick", (event) => {
 	const target = typeof data.url === "string" && data.url !== "" ? data.url : SHELL_URL;
 	let resolvedTarget = SHELL_URL;
 	try {
-		resolvedTarget = new URL(target, SCOPE).href;
+		const parsedTarget = new URL(target, SCOPE);
+		if (parsedTarget.origin === SCOPE.origin) {
+			resolvedTarget = parsedTarget.href;
+		}
 	} catch {}
 	const sessionId = typeof data.sessionId === "string" ? data.sessionId : "";
 	event.waitUntil((async () => {
