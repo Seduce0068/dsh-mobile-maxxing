@@ -1,0 +1,12 @@
+title = "dsh-mobile-maxxing betterleaks config"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allowlist known false-positive UI localization password strings and test fixture dummy URI"
+regexTarget = "line"
+regexes = [
+  '''"password":\s*"(?:この PDF にはパスワードが必要です。パスワード保護された PDF のプレビューはサポートされていません。|This PDF requires a password; password-protected previews are not supported\.)"''',
+  '''https://user:pass@updates\.push\.services\.mozilla\.com/a''',
+]
