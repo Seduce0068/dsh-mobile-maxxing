@@ -27,9 +27,13 @@ export function isPublicPushAddress(address) {
 /** Check every result and return the same checked addresses to the socket. */
 export function createSafeLookup(resolve = lookup) {
   return (hostname, options, callback) => {
+    if (typeof options === "function") {
+      callback = options;
+      options = {};
+    }
     resolve(hostname, { all: true, verbatim: true }, (error, addresses) => {
       if (error) return callback(error);
-      if (!Array.isArray(addresses) || addresses.length === 0 || addresses.some(({ address }) => !isPublicPushAddress(address))) {
+      if (!Array.isArray(addresses) || addresses.length === 0 || addresses.some((item) => !item || !isPublicPushAddress(item.address))) {
         return callback(new Error("push endpoint resolved to a non-public address"));
       }
       const family = typeof options === "number" ? options : options?.family;
