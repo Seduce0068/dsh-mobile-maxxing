@@ -886,11 +886,16 @@ const SW_KEYS = [
  * @returns {Record<string, string>} every key this package renders.
  */
 export function copyFor(lang, table = COPY) {
-	const base = { ...table.en };
-	const extra = typeof lang === "string" && lang !== "en" && table[lang] !== undefined
-		? table[lang]
+	const src = table !== null && typeof table === "object" ? table : COPY;
+	const base = { ...(src.en !== null && typeof src.en === "object" ? src.en : {}) };
+	const rawExtra = typeof lang === "string" && lang !== "en" && Object.hasOwn(src, lang)
+		? src[lang]
+		: null;
+	const extra = rawExtra !== null && typeof rawExtra === "object" && !Array.isArray(rawExtra)
+		? rawExtra
 		: {};
 	for (const [key, value] of Object.entries(extra)) {
+		if (key === "__proto__" || key === "constructor" || key === "prototype") continue;
 		if (typeof value === "string" && value !== "") base[key] = value;
 	}
 	return base;

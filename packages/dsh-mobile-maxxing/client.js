@@ -587,7 +587,18 @@ window.__ModuleLoader__.load({
     const useState = React.useState;
     const useEffect = React.useEffect;
 
-    const SCOPE = new URL("./", document.baseURI);
+    const SCOPE = (() => {
+      const candidates = [
+        typeof document !== "undefined" ? document?.baseURI : undefined,
+        typeof location !== "undefined" ? location?.href : undefined,
+      ];
+      for (const base of candidates) {
+        if (typeof base === "string" && base !== "") {
+          try { return new URL("./", base); } catch { /* try next */ }
+        }
+      }
+      return new URL("http://localhost/");
+    })();
     /**
      * Script revision for the worker URL.
      *
@@ -1000,8 +1011,12 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
      * passes through untouched, and cleanup restores the original function.
      */
     function unifyWorker() {
+      if (typeof navigator === "undefined" || navigator.serviceWorker === null || navigator.serviceWorker === undefined) {
+        return () => {};
+      }
       const prototype = Object.getPrototypeOf(navigator.serviceWorker);
-      const nativeRegister = prototype.register;
+      const nativeRegister = prototype?.register;
+      if (typeof nativeRegister !== "function") return () => {};
       const patched = function register(url, options) {
         try {
           const resolved = new URL(String(url), document.baseURI);
@@ -1032,8 +1047,8 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       try {
         const existing = await navigator.serviceWorker.getRegistration();
         if (existing !== null && existing !== undefined) {
-          const worker = existing.active ?? existing.waiting ?? existing.installing;
-          const script = worker === null ? "" : worker.scriptURL;
+          const worker = existing.active ?? existing.waiting ?? existing.installing ?? null;
+          const script = typeof worker?.scriptURL === "string" ? worker.scriptURL : "";
           if (!isOwnWorker(script) && script.endsWith(PUSH_WORKER_PATH)) {
             // Replace the notification worker with the unified one. Its push
             // subscription is recreated by that plugin on controllerchange.
@@ -1144,7 +1159,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       const signature = JSON.stringify([state.offline, state.updateReady && !state.updateDismissed, install, currentLang()]);
       if (signature === renderedSignature) return;
       renderedSignature = signature;
-      toastRoot.replaceChildren();
+      if (typeof toastRoot.replaceChildren === "function") toastRoot.replaceChildren(); else toastRoot.textContent = "";
       if (install) {
         const card = document.createElement("div");
         card.className = "dsh-mobile-maxxing-card dsh-mobile-maxxing-install";
@@ -1473,8 +1488,10 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
           viewport.content = viewportContent(viewport.content, { "viewport-fit": "viewport-fit=cover" });
         }
 
-        const modeQueries = [STANDALONE_QUERY, FULLSCREEN_QUERY, MINIMAL_QUERY].map((query) => window.matchMedia(query));
-        for (const media of modeQueries) media.addEventListener("change", applyMode);
+        const modeQueries = typeof window.matchMedia === "function"
+          ? [STANDALONE_QUERY, FULLSCREEN_QUERY, MINIMAL_QUERY].map((query) => window.matchMedia(query)).filter(Boolean)
+          : [];
+        for (const media of modeQueries) media.addEventListener?.("change", applyMode);
 
         const onOnline = () => {
           emit({ offline: false });
@@ -1547,7 +1564,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
           topEdge.remove();
           renderedSignature = "";
           emit({ installDismissed: false });
-          for (const media of modeQueries) media.removeEventListener("change", applyMode);
+          for (const media of modeQueries) media.removeEventListener?.("change", applyMode);
           window.removeEventListener("online", onOnline);
           window.removeEventListener("offline", onOffline);
           window.removeEventListener("beforeinstallprompt", onBeforeInstall);
@@ -3843,20 +3860,37 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       { id: "purple", get label() { return t("frame.color.purple"); }, value: "#b48cff" },
       { id: "pink", get label() { return t("frame.color.pink"); }, value: "#ff8fc7" },
     ];
+    function escapeHtml(value) {
+      return String(value ?? "")
+        .replaceAll("&", "&amp;")
+        .replaceAll("<", "&lt;")
+        .replaceAll(">", "&gt;")
+        .replaceAll('"', "&quot;")
+        .replaceAll("'", "&#39;");
+    }
+    function isSafeFrameKey(id) {
+      return typeof id === "string" && id !== "" && id !== "__proto__" && id !== "constructor" && id !== "prototype";
+    }
     function readFrameMap(key) {
+      const out = Object.create(null);
       try {
         const value = JSON.parse(localStorage.getItem(key) || "{}");
-        return value !== null && typeof value === "object" && !Array.isArray(value) ? value : {};
+        if (value !== null && typeof value === "object" && !Array.isArray(value)) {
+          for (const [k, v] of Object.entries(value)) {
+            if (isSafeFrameKey(k) && typeof v === "string" && v !== "") out[k] = v;
+          }
+        }
       } catch {
-        return {};
+        return out;
       }
+      return out;
     }
     let sessionFrames = readFrameMap(SESSION_FRAME_KEY);
     let folderFrames = readFrameMap(FOLDER_FRAME_KEY);
     function frameColorOf(frames, row, prefix) {
       const key = row.getAttribute("data-row-key") || "";
       const id = key.startsWith(prefix) ? key.slice(prefix.length) : "";
-      const value = id === "" ? undefined : frames[id];
+      const value = isSafeFrameKey(id) && Object.hasOwn(frames, id) ? frames[id] : undefined;
       return typeof value === "string" && value !== "" ? value : null;
     }
     function workspaceKeyOf(row) {
@@ -3879,6 +3913,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       applyRowFrame(row, frameColorOf(folderFrames, row, "workspace:"), "data-rdsh-folder-frame", "--rdsh-folder-frame");
     }
     function saveFrameMap(key, frames, id, color) {
+      if (!isSafeFrameKey(id)) return;
       if (color === null) delete frames[id];
       else frames[id] = color;
       try { localStorage.setItem(key, JSON.stringify(frames)); } catch { /* private mode */ }
@@ -7286,7 +7321,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
         row.className = `${navClasses.rowClass} rdsh-mux-settings-row`;
         row.setAttribute("aria-label", settingsLabel);
         row.setAttribute("data-rdsh-settings-row", "");
-        row.innerHTML = `<span class="${navClasses.glyphClass}" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.1"/><path d="M6.9 1.9h2.2l.35 1.5 1.28.74 1.45-.5 1.1 1.9-1.05 1.1.1 1.48 1.05 1.1-1.1 1.9-1.45-.5-1.28.74-.35 1.5H6.9l-.35-1.5-1.28-.74-1.45.5-1.1-1.9 1.05-1.1-.1-1.48-1.05-1.1 1.1-1.9 1.45.5 1.28-.74z"/></svg></span><span class="${navClasses.titleClass} ${navClasses.wideClass}">${settingsLabel}</span>`;
+        row.innerHTML = `<span class="${escapeHtml(navClasses.glyphClass)}" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="8" r="2.1"/><path d="M6.9 1.9h2.2l.35 1.5 1.28.74 1.45-.5 1.1 1.9-1.05 1.1.1 1.48 1.05 1.1-1.1 1.9-1.45-.5-1.28.74-.35 1.5H6.9l-.35-1.5-1.28-.74-1.45.5-1.1-1.9 1.05-1.1-.1-1.48-1.05-1.1 1.1-1.9 1.45.5 1.28-.74z"/></svg></span><span class="${escapeHtml(navClasses.titleClass)} ${escapeHtml(navClasses.wideClass)}">${escapeHtml(settingsLabel)}</span>`;
         row.addEventListener("click", (event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -7499,7 +7534,7 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
         button.setAttribute("aria-label", label);
         button.setAttribute("aria-haspopup", "menu");
         button.setAttribute("aria-expanded", "false");
-        button.innerHTML = `<span class="${navClasses.glyphClass}" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.2" cy="8" r="1.45"/><circle cx="8" cy="8" r="1.45"/><circle cx="12.8" cy="8" r="1.45"/></svg></span><span class="${navClasses.titleClass} ${navClasses.wideClass}">${label}</span>`;
+        button.innerHTML = `<span class="${escapeHtml(navClasses.glyphClass)}" aria-hidden="true"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor"><circle cx="3.2" cy="8" r="1.45"/><circle cx="8" cy="8" r="1.45"/><circle cx="12.8" cy="8" r="1.45"/></svg></span><span class="${escapeHtml(navClasses.titleClass)} ${escapeHtml(navClasses.wideClass)}">${escapeHtml(label)}</span>`;
         button.addEventListener("click", (event) => {
           event.preventDefault();
           event.stopPropagation();
@@ -13783,15 +13818,21 @@ html[data-rdsh-device-mode="mobile"] .dsh-mobile-maxxing-install-actions { displ
       overlay.setAttribute("aria-label", t("crop.aria"));
       overlay.innerHTML = `
         <div class="rdsh-crop-head">
-          <strong>${t("crop.title")}</strong>
+          <strong></strong>
           <div class="rdsh-crop-head-actions">
-            <button type="button" class="rdsh-crop-rotate" data-rotate="-90" aria-label="${t("crop.rotateLeft")}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
-            <button type="button" class="rdsh-crop-rotate" data-rotate="90" aria-label="${t("crop.rotateRight")}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
-            <button type="button" class="rdsh-crop-close" aria-label="${t("crop.close")}">×</button>
+            <button type="button" class="rdsh-crop-rotate" data-rotate="-90"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/><path d="M3 3v5h5"/></svg></button>
+            <button type="button" class="rdsh-crop-rotate" data-rotate="90"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12a9 9 0 1 1-9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/></svg></button>
+            <button type="button" class="rdsh-crop-close">×</button>
           </div>
         </div>
         <div class="rdsh-crop-stage"><div class="rdsh-crop-wrap"><img class="rdsh-crop-image" alt="" draggable="false"><div class="rdsh-crop-box"><span class="rdsh-crop-handle" data-corner="nw"></span><span class="rdsh-crop-handle" data-corner="ne"></span><span class="rdsh-crop-handle" data-corner="sw"></span><span class="rdsh-crop-handle" data-corner="se"></span></div></div></div>
-        <div class="rdsh-crop-actions"><button type="button" class="rdsh-crop-cancel">${t("crop.cancel")}</button><button type="button" class="rdsh-crop-save">${t("crop.save")}</button></div>`;
+        <div class="rdsh-crop-actions"><button type="button" class="rdsh-crop-cancel"></button><button type="button" class="rdsh-crop-save"></button></div>`;
+      overlay.querySelector(".rdsh-crop-head strong").textContent = t("crop.title");
+      overlay.querySelector('.rdsh-crop-rotate[data-rotate="-90"]').setAttribute("aria-label", t("crop.rotateLeft"));
+      overlay.querySelector('.rdsh-crop-rotate[data-rotate="90"]').setAttribute("aria-label", t("crop.rotateRight"));
+      overlay.querySelector(".rdsh-crop-close").setAttribute("aria-label", t("crop.close"));
+      overlay.querySelector(".rdsh-crop-cancel").textContent = t("crop.cancel");
+      overlay.querySelector(".rdsh-crop-save").textContent = t("crop.save");
       const image = overlay.querySelector(".rdsh-crop-image");
       const wrap = overlay.querySelector(".rdsh-crop-wrap");
       const stage = overlay.querySelector(".rdsh-crop-stage");

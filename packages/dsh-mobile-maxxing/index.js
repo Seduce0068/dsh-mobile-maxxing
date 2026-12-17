@@ -521,7 +521,7 @@ export async function fetchLatestRelease(fetcher = fetch) {
   const response = await fetcher(RELEASE_API, { headers: { accept: "application/vnd.github+json" }, cache: "no-store", signal: AbortSignal.timeout(15000) });
   if (!response.ok) throw new Error("GitHub HTTP " + response.status);
   const data = await response.json();
-  if (data.draft || data.prerelease || typeof data.tag_name !== "string" || !/^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(data.tag_name)) throw new Error("Invalid release tag");
+  if (!data || typeof data !== "object" || data.draft || data.prerelease || typeof data.tag_name !== "string" || !/^v?(0|[1-9]\d*)\.(0|[1-9]\d*)\.(0|[1-9]\d*)$/.test(data.tag_name)) throw new Error("Invalid release tag");
   return data.tag_name;
 }
 
@@ -690,14 +690,19 @@ export function apply(ctx, config) {
 				auth: "anonymous",
 				path: "/sw.js",
 				handler: readOnly(async (req, res) => {
-					const source = await serviceWorkerSource();
-					respond(res, req.method, 200, {
-						"content-type": "text/javascript; charset=utf-8",
-						"cache-control": JS_CACHE_CONTROL,
-						// The worker lives at the root and controls the whole origin.
-						"service-worker-allowed": "/",
-						"x-content-type-options": "nosniff",
-					}, source);
+					try {
+						const source = await serviceWorkerSource();
+						respond(res, req.method, 200, {
+							"content-type": "text/javascript; charset=utf-8",
+							"cache-control": JS_CACHE_CONTROL,
+							// The worker lives at the root and controls the whole origin.
+							"service-worker-allowed": "/",
+							"x-content-type-options": "nosniff",
+						}, source);
+					} catch {
+						res.writeHead(404);
+						res.end();
+					}
 				}),
 			}));
 		}
