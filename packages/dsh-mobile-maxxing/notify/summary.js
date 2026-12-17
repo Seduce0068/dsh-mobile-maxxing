@@ -1,4 +1,4 @@
-import { mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
 const CONTROL_CHARS = /[\u0000-\u001f\u007f]/;
@@ -117,8 +117,17 @@ export class SummarySettingsStore {
 		const normalized = normalizeSummarySelection(selection);
 		mkdirSync(dirname(this.file), { recursive: true });
 		const temporary = `${this.file}.${process.pid}.tmp`;
-		writeFileSync(temporary, `${JSON.stringify(normalized, null, "\t")}\n`, { mode: 0o600 });
-		renameSync(temporary, this.file);
+		try {
+			writeFileSync(temporary, `${JSON.stringify(normalized, null, "\t")}\n`, { mode: 0o600 });
+			renameSync(temporary, this.file);
+		} catch (error) {
+			try {
+				rmSync(temporary, { force: true });
+			} catch {
+				/* ignore cleanup failure */
+			}
+			throw error;
+		}
 		return normalized;
 	}
 }
