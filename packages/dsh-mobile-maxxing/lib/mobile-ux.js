@@ -63,7 +63,7 @@ export async function resolveDownloadTarget(sessions, sessionId, requested) {
 		const candidate = path.isAbsolute(requested) ? requested : path.resolve(root, requested);
 		const target = await realpath(candidate);
 		const relative = path.relative(root, target);
-		if (relative === "" || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) return null;
+		if (relative === "" || relative === ".." || relative.startsWith(".." + path.sep) || path.isAbsolute(relative)) return null;
 		const info = await stat(target);
 		if (!info.isFile()) return null;
 		return { target, name: path.basename(target), size: info.size };
@@ -224,12 +224,14 @@ export function apply(ctx, config) {
 						res.end("not found");
 						return;
 					}
-					const ext = found.name.toLowerCase().split(".").pop() ?? "";
+					const ext = path.extname(found.name).slice(1).toLowerCase();
+					const contentType = Object.hasOwn(DOWNLOAD_MIME, ext) ? DOWNLOAD_MIME[ext] : "application/octet-stream";
 					res.writeHead(200, {
-						"content-type": DOWNLOAD_MIME[ext] ?? "application/octet-stream",
+						"content-type": contentType,
 						"content-length": String(found.size),
 						"content-disposition": downloadDisposition(found.name),
 						"cache-control": "no-store",
+						"x-content-type-options": "nosniff",
 					});
 					if (req.method === "HEAD") {
 						res.end();
