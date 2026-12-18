@@ -49,10 +49,13 @@ CLEANED=0
 owns_server() {
 	local pid="$1" home="$2" port="$3"
 	[ -n "$pid" ] && [ -r "/proc/$pid/cmdline" ] || return 1
-	tr '\0' ' ' < "/proc/$pid/cmdline" | grep -Fq -- "$DSH_BIN" || return 1
-	tr '\0' ' ' < "/proc/$pid/cmdline" | grep -Fq -- "--port $port" || return 1
+	local cmdline env_lines
+	cmdline="$(tr '\0' ' ' < "/proc/$pid/cmdline" 2>/dev/null)" || return 1
+	grep -Fq -- "$DSH_BIN" <<<"$cmdline" || return 1
+	grep -Fq -- "--port $port" <<<"$cmdline" || return 1
 	[ -r "/proc/$pid/environ" ] || return 1
-	tr '\0' '\n' < "/proc/$pid/environ" | grep -Fxq -- "DSH_HOME=$home" || return 1
+	env_lines="$(tr '\0' '\n' < "/proc/$pid/environ" 2>/dev/null)" || return 1
+	grep -Fxq -- "DSH_HOME=$home" <<<"$env_lines" || return 1
 	return 0
 }
 
@@ -85,8 +88,9 @@ cleanup() {
 }
 trap cleanup EXIT INT TERM
 
+SS_LISTEN_SNAPSHOT="$(ss -ltn 2>/dev/null || true)"
 for port in "$BASELINE_PORT" "$UNIFIED_PORT" "$CDP_PORT"; do
-	if ss -ltn 2>/dev/null | grep -q ":$port "; then
+	if grep -Fq ":$port " <<<"$SS_LISTEN_SNAPSHOT"; then
 		echo "refusing to start: 127.0.0.1:$port is already in use" >&2
 		exit 2
 	fi
@@ -206,8 +210,9 @@ set -e
 
 cleanup
 trap - EXIT INT TERM
+SS_LISTEN_AFTER="$(ss -ltn 2>/dev/null || true)"
 for port in "$BASELINE_PORT" "$UNIFIED_PORT" "$CDP_PORT"; do
-	if ss -ltn 2>/dev/null | grep -q ":$port "; then
+	if grep -Fq ":$port " <<<"$SS_LISTEN_AFTER"; then
 		echo "LEFTOVER: 127.0.0.1:$port is still listening after cleanup" >&2
 		STATUS=3
 	fi
