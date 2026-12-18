@@ -1,3 +1,4 @@
+import { randomBytes } from "node:crypto";
 import { mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 
@@ -116,9 +117,9 @@ export class SummarySettingsStore {
 	write(selection) {
 		const normalized = normalizeSummarySelection(selection);
 		mkdirSync(dirname(this.file), { recursive: true });
-		const temporary = `${this.file}.${process.pid}.tmp`;
+		const temporary = `${this.file}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
 		try {
-			writeFileSync(temporary, `${JSON.stringify(normalized, null, "\t")}\n`, { mode: 0o600 });
+			writeFileSync(temporary, `${JSON.stringify(normalized, null, "\t")}\n`, { mode: 0o600, flag: "wx" });
 			renameSync(temporary, this.file);
 		} catch (error) {
 			try {

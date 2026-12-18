@@ -9,8 +9,8 @@
  */
 export const inject = [];
 
-import { createReadStream } from "node:fs";
-import { realpath, stat } from "node:fs/promises";
+import { constants as fsConstants } from "node:fs";
+import { open, realpath, stat } from "node:fs/promises";
 import path from "node:path";
 import { pipeline } from "node:stream";
 import { checkConnectionAuth } from "./auth.js";
@@ -172,7 +172,15 @@ export function apply(ctx, config) {
 					res.end();
 					return;
 				}
-				const sessionId = new URL(req.url || "/", "http://dsh.local").searchParams.get("sessionId");
+				let parsedUrl;
+				try {
+					parsedUrl = new URL(req.url || "/", "http://dsh.local");
+				} catch {
+					res.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
+					res.end("bad request");
+					return;
+				}
+				const sessionId = parsedUrl.searchParams.get("sessionId");
 				const snapshot = sessionId === null ? null : liveBySession.get(sessionId)?.snapshot;
 				const fresh = snapshot !== null && snapshot !== undefined && Date.now() - snapshot.updatedAt <= LIVE_SPEED_STALE_MS;
 				const body = JSON.stringify(fresh ? { tps: snapshot.tps } : null);
@@ -213,7 +221,15 @@ export function apply(ctx, config) {
 						res.end();
 						return;
 					}
-					const query = new URL(req.url || "/", "http://dsh.local").searchParams;
+					let parsedUrl;
+					try {
+						parsedUrl = new URL(req.url || "/", "http://dsh.local");
+					} catch {
+						res.writeHead(400, { "content-type": "text/plain; charset=utf-8" });
+						res.end("bad request");
+						return;
+					}
+					const query = parsedUrl.searchParams;
 					const found = await resolveDownloadTarget(
 						dlCtx.sessions,
 						query.get("sessionId") ?? "",
@@ -224,23 +240,45 @@ export function apply(ctx, config) {
 						res.end("not found");
 						return;
 					}
-					const ext = path.extname(found.name).slice(1).toLowerCase();
-					const contentType = Object.hasOwn(DOWNLOAD_MIME, ext) ? DOWNLOAD_MIME[ext] : "application/octet-stream";
-					res.writeHead(200, {
-						"content-type": contentType,
-						"content-length": String(found.size),
-						"content-disposition": downloadDisposition(found.name),
-						"cache-control": "no-store",
-						"x-content-type-options": "nosniff",
-					});
-					if (req.method === "HEAD") {
-						res.end();
-						return;
+					let handle;
+					try {
+						const openFlags = fsConstants.O_RDONLY | (fsConstants.O_NOFOLLOW ?? 0);
+						handle = await open(found.target, openFlags);
+						const info = await handle.stat();
+						if (!info.isFile()) {
+							await handle.close();
+							res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+							res.end("not found");
+							return;
+						}
+						const ext = path.extname(found.name).slice(1).toLowerCase();
+						const contentType = Object.hasOwn(DOWNLOAD_MIME, ext) ? DOWNLOAD_MIME[ext] : "application/octet-stream";
+						res.writeHead(200, {
+							"content-type": contentType,
+							"content-length": String(info.size),
+							"content-disposition": downloadDisposition(found.name),
+							"cache-control": "no-store",
+							"content-security-policy": "sandbox",
+							"x-content-type-options": "nosniff",
+						});
+						if (req.method === "HEAD") {
+							await handle.close();
+							res.end();
+							return;
+						}
+						const stream = handle.createReadStream({ autoClose: true });
+						pipeline(stream, res, (error) => {
+							if (error && !res.destroyed) res.destroy();
+						});
+					} catch {
+						if (handle) await handle.close().catch(() => {});
+						if (!res.headersSent) {
+							res.writeHead(404, { "content-type": "text/plain; charset=utf-8" });
+							res.end("not found");
+						} else if (!res.destroyed) {
+							res.destroy();
+						}
 					}
-					const stream = createReadStream(found.target);
-					pipeline(stream, res, (error) => {
-						if (error && !res.destroyed) res.destroy();
-					});
 				})().catch(() => {
 					if (!res.headersSent) res.writeHead(500);
 					res.end();

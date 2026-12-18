@@ -51,7 +51,10 @@ export function createSecurePushTransport(resolve = lookup, requestHttps = reque
   return (endpoint, options) => {
     const url = new URL(endpoint);
     if (url.protocol !== "https:" || url.username || url.password) throw new Error("push endpoint must be public https");
-    const host = url.hostname.replace(/^\[|\]$/g, "");
+    const host = url.hostname.replace(/^\[|\]$/g, "").replace(/\.+$/, "").toLowerCase();
+    if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
+      throw new Error("push endpoint must use a public address");
+    }
     if (isIP(host) && !isPublicPushAddress(host)) throw new Error("push endpoint must use a public address");
     return new Promise((resolveRequest, reject) => {
       const req = requestHttps(url, { method: options.method, headers: options.headers, signal: options.signal, lookup: safeLookup, agent: false }, (res) => {
