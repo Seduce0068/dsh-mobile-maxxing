@@ -143,7 +143,11 @@ export function earlyModeScript(statusBarStyle = "default") {
 		+ `}catch(e){}})()<\/script>`;
 }
 
-/** JSON safe to embed in an inline script (`<` would open a tag). */
+/** JSON safe to embed in an inline script (`<`, `>`, and line separators). */
 function scriptJson(value) {
-	return JSON.stringify(value).replaceAll("<", "\\u003c");
+	return JSON.stringify(value)
+		.replaceAll("<", "\\u003c")
+		.replaceAll(">", "\\u003e")
+		.replaceAll("\u2028", "\\u2028")
+		.replaceAll("\u2029", "\\u2029");
 }

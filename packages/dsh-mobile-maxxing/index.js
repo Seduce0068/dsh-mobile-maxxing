@@ -205,9 +205,13 @@ export function buildManifest(config) {
 	};
 }
 
-/** JSON safe to embed in an inline script (`<` would open a tag). */
+/** JSON safe to embed in an inline script (`<`, `>`, and line separators). */
 function scriptJson(value) {
-	return JSON.stringify(value).replaceAll("<", "\\u003c");
+	return JSON.stringify(value)
+		.replaceAll("<", "\\u003c")
+		.replaceAll(">", "\\u003e")
+		.replaceAll("\u2028", "\\u2028")
+		.replaceAll("\u2029", "\\u2029");
 }
 
 /**
@@ -554,7 +558,11 @@ export function apply(ctx, config) {
     const guardUpdate = (req, res, peer) => {
       const rejection = checkConnectionAuth(updateCtx.connection, req, peer);
       if (rejection !== undefined) {
-        res.writeHead(rejection);
+        res.writeHead(rejection, {
+          "content-type": "text/plain; charset=utf-8",
+          "cache-control": "no-store",
+          "x-content-type-options": "nosniff",
+        });
         res.end(rejection === 503 ? "authentication unavailable" : rejection === 401 ? "unauthorized" : "forbidden");
         return false;
       }
@@ -596,9 +604,9 @@ export function apply(ctx, config) {
         if (!guardUpdate(req, res, peer)) return;
         if (req.method !== "POST") { methodNotAllowed(res, "POST"); return; }
         const profile = updateCtx.profileContext?.name;
-        if (!profile || !/^[a-zA-Z0-9._-]+$/.test(profile)) { respond(res, "POST", 503, { "content-type": "application/json" }, JSON.stringify({ error: "profile unavailable" })); return; }
+        if (!profile || !/^[a-zA-Z0-9][a-zA-Z0-9._-]*$/.test(profile)) { respond(res, "POST", 503, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }, JSON.stringify({ error: "profile unavailable" })); return; }
         const tag = checkedRelease;
-        if (!tag || req.headers?.["x-dsh-release"] !== tag) { respond(res, "POST", 409, { "content-type": "application/json" }, JSON.stringify({ error: "release confirmation required" })); return; }
+        if (!tag || req.headers?.["x-dsh-release"] !== tag) { respond(res, "POST", 409, { "content-type": "application/json; charset=utf-8", "cache-control": "no-store" }, JSON.stringify({ error: "release confirmation required" })); return; }
         checkedRelease = null;
         try {
           await runPluginUpdate(profile, tag);
@@ -680,6 +688,7 @@ export function apply(ctx, config) {
 				respond(res, req.method, 200, {
 					"content-type": "application/manifest+json; charset=utf-8",
 					"cache-control": SHELL_CACHE_CONTROL,
+						"x-content-type-options": "nosniff",
 				}, JSON.stringify(buildManifest(cfg), null, 2));
 			}),
 		}));
