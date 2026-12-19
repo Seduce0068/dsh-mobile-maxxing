@@ -25,6 +25,12 @@ const NAVIGATION_TIMEOUT_MS = Number.isFinite(CONFIG.navigationTimeoutMs) ? CONF
 const COPY = CONFIG.copy && typeof CONFIG.copy === "object" ? CONFIG.copy : {};
 const DOCUMENT_LANG = typeof CONFIG.lang === "string" ? CONFIG.lang.replace(/[^A-Za-z0-9-]/g, "") || "en" : "en";
 const copy = (key, fallback) => (typeof COPY[key] === "string" && COPY[key] !== "" ? COPY[key] : fallback);
+const escapeHtml = (value) => String(value)
+	.replaceAll("&", "&amp;")
+	.replaceAll("<", "&lt;")
+	.replaceAll(">", "&gt;")
+	.replaceAll('"', "&quot;")
+	.replaceAll("'", "&#39;");
 const CACHE_PREFIX = "dsh-mobile-maxxing-";
 const CACHE_NAME = CACHE_PREFIX + BUILD;
 const MAX_STATIC_ENTRIES = 250;
@@ -63,7 +69,7 @@ const BYPASS_SEGMENTS = ["/api", "/hmr", "/terminal", "/__"];
 const OFFLINE_HTML = `<!doctype html>
 <html lang="${DOCUMENT_LANG}"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<title>${copy("sw.documentTitle", "Offline — DSH")}</title>
+<title>${escapeHtml(copy("sw.documentTitle", "Offline — DSH"))}</title>
 <style>
 /* The worker cannot read the stored theme (no DOM, no profile), so the
    offline page follows the OS preference through the system colours. */
@@ -80,12 +86,14 @@ button{font:inherit;font-size:14px;padding:10px 18px;border-radius:999px;border:
 button:active{transform:scale(.98)}
 </style></head>
 <body><main>
-<h1>${copy("sw.offlineHeading", "You're offline")}</h1>
-<p>${copy("sw.offlineBody1", "Could not reach the DSH server.")}<br>${copy("sw.offlineBody2", "Check your network connection.")}</p>
-<button onclick="location.reload()">${copy("sw.retry", "Retry")}</button>
+<h1>${escapeHtml(copy("sw.offlineHeading", "You're offline"))}</h1>
+<p>${escapeHtml(copy("sw.offlineBody1", "Could not reach the DSH server."))}<br>${escapeHtml(copy("sw.offlineBody2", "Check your network connection."))}</p>
+<button onclick="location.reload()">${escapeHtml(copy("sw.retry", "Retry"))}</button>
 </main></body></html>`;
 
 function isBypassed(url) {
+	// Never intercept same-origin URLs outside this worker's scope prefix.
+	if (!url.pathname.startsWith(SCOPE.pathname)) return true;
 	// A proxy prefix such as /dsh/ keeps working: compare from the scope path.
 	const path = url.pathname.slice(SCOPE.pathname.length - 1);
 	if (url.searchParams?.has("token")) return true;
@@ -95,6 +103,7 @@ function isBypassed(url) {
 }
 
 function isStatic(url) {
+	if (!url.pathname.startsWith(SCOPE.pathname)) return false;
 	const relative = url.pathname.slice(SCOPE.pathname.length);
 	if (STATIC_FILES.has(relative)) return true;
 	return STATIC_PREFIXES.some((prefix) => relative.startsWith(prefix));

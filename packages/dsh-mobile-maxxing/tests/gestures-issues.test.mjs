@@ -2192,14 +2192,6 @@ test("#78 Ctrl is a one-shot modifier and Ctrl+C becomes ETX", () => {
 	// Pressing the armed modifier again cancels it instead of latching.
 	pressTerminalKey(row, "ctrl");
 	pressTerminalKey(row, "ctrl");
-test("#74 Android's interior zone leaves an unpanned code scroller alone",()=>{
- const booted=bootGestures({narrow:true});booted.sandbox.navigator=new Proxy(booted.sandbox.navigator,{get:(target,key)=>key==="userAgent"?"Android 16":Reflect.get(target,key)});booted.drainFrames();
- const scroller=new FakeElement("pre");scroller.nodeType=1;scroller.scrollLeft=0;scroller.scrollWidth=900;scroller.clientWidth=300;
- const computed=booted.sandbox.getComputedStyle;booted.sandbox.getComputedStyle=node=>new Proxy(computed(node),{get:(target,key)=>node===scroller&&key==="overflowX"?"auto":Reflect.get(target,key)});
- let prevented=0;const start=booted.handler("touchstart","onEdgeSwipeStart"),move=booted.handler("touchmove","onEdgeSwipeMove");
- start({target:scroller,touches:[{clientX:290,clientY:300}],preventDefault(){prevented++}});move({target:scroller,touches:[{clientX:180,clientY:300}],preventDefault(){prevented++}});assert.equal(prevented,0);booted.disposeAll();
-});
-
 	assert.deepEqual(emulator.sent, [], "cancelling Ctrl sent input");
 	assert.equal(ctrl.getAttribute("aria-pressed"), "false");
 
@@ -2317,4 +2309,12 @@ test("#78 the key row is mobile-only, idempotent, hidden with its tab, and dispo
 	assert.equal((terminal.section.listeners.get("beforeinput") ?? []).length, 0, "the terminal beforeinput listener survived dispose");
 	terminal.textarea.dispatchEvent(terminalKeyEvent("keydown", { key: "c", keyCode: 67 }));
 	assert.equal(emulator.sent.length, sent, "a disposed row still sent input");
+});
+
+test("#74 Android's interior zone leaves an unpanned code scroller alone",()=>{
+ const booted=bootGestures({narrow:true});booted.sandbox.navigator=new Proxy(booted.sandbox.navigator,{get:(target,key)=>key==="userAgent"?"Android 16":Reflect.get(target,key)});booted.drainFrames();
+ const scroller=new FakeElement("pre");scroller.nodeType=1;scroller.scrollLeft=0;scroller.scrollWidth=900;scroller.clientWidth=300;
+ const computed=booted.sandbox.getComputedStyle;booted.sandbox.getComputedStyle=node=>new Proxy(computed(node),{get:(target,key)=>node===scroller&&key==="overflowX"?"auto":Reflect.get(target,key)});
+ let prevented=0;const start=booted.handler("touchstart","onEdgeSwipeStart"),move=booted.handler("touchmove","onEdgeSwipeMove");
+ start({target:scroller,touches:[{clientX:290,clientY:300}],preventDefault(){prevented++}});move({target:scroller,touches:[{clientX:180,clientY:300}],preventDefault(){prevented++}});assert.equal(prevented,0);booted.disposeAll();
 });

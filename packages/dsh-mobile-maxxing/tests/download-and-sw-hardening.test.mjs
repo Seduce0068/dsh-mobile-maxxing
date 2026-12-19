@@ -143,3 +143,78 @@ test("sw.js notificationclick restricts openWindow targets to SCOPE origin", asy
 	await fireClick("/sessions/abc");
 	assert.equal(openedUrls[2], "https://app.example.test/sessions/abc");
 });
+
+test("sw.js escapes copy strings in OFFLINE_HTML and bypasses same-origin URLs outside SCOPE", async () => {
+	const swSource = readFileSync(new URL("../sw.js", import.meta.url), "utf8");
+	const listeners = new Map();
+	const selfObj = {
+		__RDSH_PWA_BUILD__: "test-build",
+		__RDSH_PWA_CONFIG__: {
+			navigationTimeoutMs: 5000,
+			lang: "en",
+			copy: {
+				"sw.documentTitle": "<script>alert(1)</script>",
+				"sw.offlineHeading": "Offline <b>now</b>",
+				"sw.offlineBody1": "A & B",
+				"sw.offlineBody2": '"quoted"',
+				"sw.retry": "Retry <img src=x onerror=alert(1)>",
+			},
+		},
+		location: { href: "https://app.example.test/dsh/sw.js", origin: "https://app.example.test" },
+		registration: { scope: "https://app.example.test/dsh/" },
+		addEventListener(type, fn) {
+			listeners.set(type, fn);
+		},
+	};
+
+	const ctx = {
+		self: selfObj,
+		URL,
+		Response,
+		console,
+		caches: { open: async () => ({ match: async () => undefined }) },
+		navigator: { userAgent: "test" },
+		fetch: async () => { throw new Error("offline"); },
+	};
+	vm.runInNewContext(swSource, ctx);
+
+	const fetchHandler = listeners.get("fetch");
+	assert.equal(typeof fetchHandler, "function");
+
+	// Out-of-scope same-origin URL must be bypassed (not responded to)
+	let outOfScopeResponded = false;
+	fetchHandler({
+		request: {
+			method: "GET",
+			url: "https://app.example.test/other/assets/app.js",
+			mode: "no-cors",
+			cache: "default",
+			headers: new Headers(),
+		},
+		respondWith() { outOfScopeResponded = true; },
+		waitUntil() {},
+	});
+	assert.equal(outOfScopeResponded, false);
+
+	// In-scope offline navigation returns escaped OFFLINE_HTML
+	let navResponsePromise = null;
+	fetchHandler({
+		request: {
+			method: "GET",
+			url: "https://app.example.test/dsh/",
+			mode: "navigate",
+			cache: "default",
+			headers: new Headers(),
+		},
+		respondWith(p) { navResponsePromise = p; },
+		waitUntil() {},
+	});
+	assert.ok(navResponsePromise);
+	const res = await navResponsePromise;
+	const html = await res.text();
+	assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
+	assert.doesNotMatch(html, /<img src=x onerror=alert\(1\)>/);
+	assert.match(html, /&lt;script&gt;alert\(1\)&lt;\/script&gt;/);
+	assert.match(html, /A &amp; B/);
+	assert.match(html, /&quot;quoted&quot;/);
+});
