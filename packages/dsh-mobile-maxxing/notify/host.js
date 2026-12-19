@@ -67,9 +67,9 @@ export function fromBase64Url(text) {
 /** Write a file so a crash cannot leave a half-written state behind. */
 function writeJsonAtomically(file, value) {
 	mkdirSync(dirname(file), { recursive: true });
-	const temporary = `${file}.${process.pid}.tmp`;
+	const temporary = `${file}.${process.pid}.${randomBytes(6).toString("hex")}.tmp`;
 	try {
-		writeFileSync(temporary, `${JSON.stringify(value, null, "\t")}\n`, { mode: 0o600 });
+		writeFileSync(temporary, `${JSON.stringify(value, null, "\t")}\n`, { mode: 0o600, flag: "wx" });
 		renameSync(temporary, file);
 	} catch (error) {
 		try {
@@ -524,7 +524,7 @@ function rejectEndpoint(endpoint) {
 	if (url.protocol !== "https:") return "subscription endpoint must be https";
 	if (url.username || url.password) return "subscription endpoint must not embed credentials";
 	// A push service is a public host; anything the OS resolves locally is not.
-	const host = url.hostname.replace(/^\[|\]$/g, "").toLowerCase();
+	const host = url.hostname.replace(/^\[|\]$/g, "").replace(/\.+$/, "").toLowerCase();
 	if (host === "localhost" || host.endsWith(".localhost") || host.endsWith(".local") || host.endsWith(".internal")) {
 		return "subscription endpoint must be a public push service";
 	}
@@ -1362,7 +1362,7 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 					}
 					const body = await readJsonBody(req);
 					noteOrigin(req, body);
-					if (typeof body.sessionId !== "string" || body.sessionId === "" || body.sessionId.includes("\0")
+					if (typeof body.sessionId !== "string" || body.sessionId === "" || body.sessionId.length > MAX_SESSION_ID_CHARS || body.sessionId.includes("\0")
 						|| typeof body.requestId !== "string" || body.requestId === "" || body.requestId.length > 256 || body.requestId.includes("\0")) {
 						json(res, 400, { error: "sessionId and requestId are required" });
 						return;
@@ -1387,7 +1387,13 @@ export function applyNotify(ctx, config, { transport = securePushRequest } = {})
 				handler: (req, res, peer) => {
 					if (!guard(req, res, undefined, peer)) return;
 					// Answers "what would you send?" without sending anything.
-					const url = new URL(req.url ?? "/", "http://127.0.0.1");
+					let url;
+					try {
+						url = new URL(req.url ?? "/", "http://127.0.0.1");
+					} catch {
+						json(res, 400, { ok: false, error: "invalid request URL" });
+						return;
+					}
 					const sessionId = url.searchParams.get("sessionId") ?? "";
 					const previewStrings = copyFor(copy.lang);
 					const agents = ctx.get?.("agents");
