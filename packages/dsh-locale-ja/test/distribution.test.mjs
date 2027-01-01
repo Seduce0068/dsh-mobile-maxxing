@@ -94,8 +94,11 @@ test('the rename left one identity: dsh-locale-ja, and no old name in the tracke
 	const oldName = ['rdsh', 'locale', 'ja'].join('-');
 	const tracked = execFileSync('git', ['ls-files'], { cwd: repo, encoding: 'utf8' }).trim().split('\n');
 	assert.equal(tracked.some((file) => file.startsWith('packages/' + oldName + '/')), false, 'the old package directory is still tracked');
-	const offenders = tracked.filter((file) => fs.readFileSync(path.join(repo, file), 'utf8').includes(oldName));
-	assert.deepEqual(offenders, [], 'the old package name survives in tracked files');
+	// .betterleaksignore keeps historical fingerprints for pre-rename commits; those
+	// fingerprints necessarily contain the old package path and cannot be rewritten.
+	const allowedHistorical = new Set(['.betterleaksignore']);
+	const offenders = tracked.filter((file) => !allowedHistorical.has(file) && fs.readFileSync(path.join(repo, file), 'utf8').includes(oldName));
+	assert.deepEqual(offenders, [], 'the old package name survives in tracked files (except historical betterleaks fingerprints)');
 });
 
 test('npm pack is a standalone install: no work directory and every export resolves', async (t) => {
