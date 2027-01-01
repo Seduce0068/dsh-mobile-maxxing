@@ -1,0 +1,14 @@
+# Synthetic credential-shaped fixtures in tests/i18n strings (no real secrets).
+# Fingerprints baselined for full-history scan.
+863fdb3d61fe86a1043f0eaa947a8e65532f6336:packages/dsh-mobile-maxxing/tests/bugfix-regressions.test.mjs:generic-credential-uri:403
+27a3766f0cb8b532401895726e69849aba1e191d:packages/dsh-mobile-maxxing/tests/bugfix-regressions.test.mjs:generic-credential-uri:403
+3f44de2a6b3153fda13df4177ec34f7ee57a58bf:packages/rdsh-locale-ja/client.js:generic-password:2460
+f9e1b10038716ba741d3c832dfbd6eee0b952f1e:packages/rdsh-locale-ja/locale/namespaces/en/sidebarPdf.json:generic-password:5
+84e67841591cd242c26b295f6e390cb4bf3f227f:packages/rdsh-locale-ja/client.js:generic-password:2460
+3f44de2a6b3153fda13df4177ec34f7ee57a58bf:packages/rdsh-locale-ja/locale/namespaces/ja/sidebarPdf.json:generic-password:5
+adb0f1a1f02d531db6a2bcd2943ee3f9753586c7:packages/rdsh-locale-ja/locale/namespaces/en/sidebarPdf.json:generic-password:5
+84e67841591cd242c26b295f6e390cb4bf3f227f:packages/rdsh-locale-ja/locale/namespaces/ja/sidebarPdf.json:generic-password:5
+8cad6dffc73dc74050f81d3f31a8dcf48e1cd17f:packages/rdsh-locale-ja/client.js:generic-password:2473
+4c50810bd5be9aefd1c5e41fb466f17bb08e875f:packages/rdsh-locale-ja/client.js:generic-password:2473
+ce02be87b8a525325a181bd388e255cefc81cc6f:packages/rdsh-locale-ja/client.js:generic-password:2461
+814c9fe07f3b6cbcd7f9eb088207a37d5a5c8676:packages/rdsh-locale-ja/client.js:generic-password:2461
